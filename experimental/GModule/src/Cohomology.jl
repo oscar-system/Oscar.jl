@@ -60,6 +60,16 @@ Oscar.parent_type(::Type{MultGrpElem{T}}) where T = MultGrp{T}
 Oscar.zero(a::MultGrpElem) = parent(a)(one(a.data))
 Oscar.zero(a::MultGrp) = a(one(a.data))
 
+Oscar.is_finitely_generated(M::MultGrp) = is_finitely_generated(M.data)
+Oscar.has_gens(M::MultGrp) = has_gens(M.data)
+Oscar.gens(M::MultGrp) = [M(x) for x in gens(M.data)]
+
+#K^* and I_K are not finitely generated; their `data` is not a group
+const _InfGenMultGrp = MultGrp{<:Union{NumFieldElem, Oscar.Hecke.NumFieldOrderFractionalIdeal}}
+Oscar.is_finitely_generated(::_InfGenMultGrp) = false
+Oscar.has_gens(::_InfGenMultGrp) = false
+Oscar.gens(M::_InfGenMultGrp) = throw(NotImplementedError(:gens, M))
+
 import Base: ==, +, -, *
 
 *(a::Integer, b::MultGrpElem{T}) where T = MultGrpElem{T}(b.data^a, parent(b))
@@ -163,6 +173,13 @@ function gmodule(M, H::Union{Nothing, Oscar.GAPGroup}, ac::Vector{<:Map})
   return GModule(M, H, ac)
 end
 
+#elements on which an endomorphism of `V` is determined
+_test_elems(V) = gens(V)
+#maps on K^* are induced by field automorphisms, which `gens(K)` determines
+_test_elems(V::MultGrp{<:NumFieldElem}) = [V(x) for x in gens(V.data)]
+#no cheap test: the inducing automorphism is checked on the number field
+_test_elems(V::MultGrp{<:Oscar.Hecke.NumFieldOrderFractionalIdeal}) = elem_type(V)[]
+
 """
 Check if the action maps satisfy the same relations
 as the generators of `G`.
@@ -177,7 +194,7 @@ function is_consistent(M::GModule)
     for i=2:length(w)
       a = a* action(M, preimage(mG, w[i]< 0 ? inv(gen(G, -w[i])) : gen(G, w[i])))
     end
-    all(x->a(x) == x, gens(V)) || (@show r; return false)
+    all(x->a(x) == x, _test_elems(V)) || (@show r; return false)
   end
 
   return true
