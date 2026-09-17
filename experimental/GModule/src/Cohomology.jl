@@ -1141,7 +1141,7 @@ function H_one_maps(C::GModule; task::Symbol = :maps)
 
   F, mF = fp_group_with_isomorphism(C)
   @assert ngens(F) == ngens(G)
-  @hassert :GroupCohomology 1 all(i->mF(gen(F, i)) == gen(G, i), 1:ngens(G))
+  @hassert :GroupCohomology 1 all(i->mF(gen(G, i)) == gen(F, i), 1:ngens(G))
 
   R = relators(F)
 #  @assert G == F
