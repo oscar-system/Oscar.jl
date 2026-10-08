@@ -24,12 +24,14 @@ A handle `L` is created by one of
 [`transitive_groups_library`](@ref),
 [`primitive_groups_library`](@ref),
 [`perfect_groups_library`](@ref),
-[`groups_with_class_number_library`](@ref).
-Each group in a library has an identifier. For the libraries above it is a
-pair `(k, i)` where `k` is the value of the *primary key* of the library
+[`groups_with_class_number_library`](@ref),
+[`atlas_groups_library`](@ref).
+Each group in a library has an identifier. Except for the last library it is
+a pair `(k, i)` where `k` is the value of the *primary key* of the library
 (the order, the degree, ...) and `i` numbers the groups with that value.
 
-- `L[k, i]` and `L[(k, i)]` return the group with identifier `(k, i)`.
+- `L[id]` returns the group with identifier `id`; `L[k, i]` abbreviates
+  `L[(k, i)]`.
 - [`find(L::GroupLibrary, filters...)`](@ref) selects the groups with given
   properties.
 - [`identify`](@ref) returns the identifier of a given group.
@@ -55,7 +57,7 @@ abstract type GroupLibrary{T} end
 # The library evaluates `rest`; `gaprest` is `rest` in the form GAP's
 # selection functions expect. `checked` is evaluated on each group the
 # library returns.
-struct GroupLibrarySelection{L<:GroupLibrary,K<:IntegerUnion}
+struct GroupLibrarySelection{L<:GroupLibrary,K}
   library::L
   keys::Vector{K}
   rest::Tuple
@@ -82,6 +84,10 @@ function _key_values(::GroupLibrary, x)
   return nothing
 end
 
+function _normalize_keys(L::GroupLibrary, vals)
+  return sort!(unique!(_key_type(L)[k for k in vals if k >= 1]))
+end
+
 _wrap(::GroupLibrary{GAPGroup}, G::GapObj) = _oscar_group(G)
 _wrap(::GroupLibrary{T}, G::GapObj) where {T} = T(_oscar_group(G))
 
@@ -95,12 +101,14 @@ end
 #
 #  Filters
 #
-#  `find` turns each filter into a pair `func => condition`.
+#  `find` turns each filter into a pair `func => condition`, where `func` is
+#  a function or, for a primary key without function, its name.
 #
 ################################################################################
 
 # the function that a keyword argument or a `Symbol` names
 function _filter_key(L::GroupLibrary, name::Symbol)
+  name === _primary_key(L) && return name
   @req isdefined(Oscar, name) "there is no filter $name"
   f = getfield(Oscar, name)
   @req f isa Function "there is no filter $name"
@@ -203,6 +211,8 @@ end
 
 _first(S::GroupLibrarySelection, k) = _first_by_iteration(S, k)
 
+_isempty(S::GroupLibrarySelection, k) = _first(S, k) === nothing
+
 # A GAP iterator as a Julia iterator. Each one here is created to be run
 # through once, so it is consumed rather than copied first, as GAP.jl's own
 # iteration does; `PrimitiveGroupsIterator` cannot be copied in PrimGrp 4.0.3.
@@ -248,10 +258,10 @@ A keyword argument without value, as `is_abelian` in
 `find(L; order = 16, is_abelian)`, means `is_abelian = true`.
 
 The filters must restrict the primary key of `L` to finitely many values;
-`<=(n)` and `<(n)` do so.
-A leading integer or vector of integers abbreviates such a filter,
-so `find(L, 16)` means `find(L, order => 16)` for a library whose primary
-key is the order.
+for a positive integer, `<=(n)` and `<(n)` do so.
+A leading value of the primary key, or a vector of such values, abbreviates
+such a filter, so `find(L, 16)` means `find(L, order => 16)` for a library
+whose primary key is the order.
 
 Creating the selection `S` computes nothing. Afterwards
 
@@ -311,7 +321,6 @@ julia> count(L, 16, exponent => >(4))
 """
 function find(L::GroupLibrary, filters...; kwargs...)
   key = _primary_key(L)
-  K = _key_type(L)
   if !isempty(filters) && _key_values(L, filters[1]) !== nothing
     filters = (key => filters[1], Base.tail(filters)...)
   end
@@ -335,8 +344,7 @@ function find(L::GroupLibrary, filters...; kwargs...)
   end
   @req keyvals !== nothing "must restrict $key to finitely many values"
 
-  keyvals = sort!(unique!(K[k for k in keyvals if k >= 1]))
-  filter!(k -> all(c -> c(k), keyconds), keyvals)
+  keyvals = filter!(k -> all(c -> c(k), keyconds), _normalize_keys(L, keyvals))
   rest, checked = _split_filters(L, rest)
   return GroupLibrarySelection(L, keyvals, rest, _translate(L, rest), checked)
 end
@@ -383,7 +391,7 @@ julia> identify(primitive_groups_library(), symmetric_group(4))
 function identify end
 
 @doc raw"""
-    has_groups(L::GroupLibrary, k::IntegerUnion)
+    has_groups(L::GroupLibrary, k)
 
 Return whether the groups in `L` with primary key `k` are available.
 
@@ -399,7 +407,7 @@ false
 function has_groups end
 
 @doc raw"""
-    has_number_of_groups(L::GroupLibrary, k::IntegerUnion)
+    has_number_of_groups(L::GroupLibrary, k)
 
 Return whether the number of groups in `L` with primary key `k` is available,
 that is, whether `length(find(L, k))` works.
@@ -416,7 +424,7 @@ julia> length(find(small_groups_library(), 1024))
 function has_number_of_groups end
 
 @doc raw"""
-    has_identification(L::GroupLibrary, k::IntegerUnion)
+    has_identification(L::GroupLibrary, k)
 
 Return whether [`identify`](@ref) is available for the groups in `L`
 with primary key `k`.
@@ -484,7 +492,7 @@ end
 Base.pairs(S::GroupLibrarySelection) = (id => G for (id, G) in _selected(S))
 
 function Base.isempty(S::GroupLibrarySelection)
-  isempty(S.checked) && return all(k -> _first(S, k) === nothing, S.keys)
+  isempty(S.checked) && return all(k -> _isempty(S, k), S.keys)
   return isempty(_selected(S))
 end
 
@@ -514,7 +522,7 @@ _show_condition(io::IO, c::Base.Fix2) = print(io, c.f, "(", repr(c.x), ")")
 function Base.show(io::IO, S::GroupLibrarySelection)
   lib = S.library
   print(io, "Selection of ", _name(lib), ": ", _primary_key(lib), " => ")
-  print(io, length(S.keys) == 1 ? S.keys[1] : S.keys)
+  show(io, length(S.keys) == 1 ? S.keys[1] : S.keys)
   for f in (S.rest..., S.checked...)
     print(io, ", ")
     _show_filter(io, f)
