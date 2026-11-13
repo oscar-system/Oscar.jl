@@ -172,6 +172,23 @@
       end
     end
 
+    # per-key value types must not be confused with a type, and singletons have no data
+    @testset "(de)serialization Dict{String, Any} with reserved keys" begin
+      original = Dict{String, Any}("name" => ZZ(1), "params" => "x", "_instance" => QQ(1, 2),
+                                   "ring" => ZZ, "inner" => Dict{String, Any}("name" => QQ, "params" => true))
+      test_save_load_roundtrip(path, original) do loaded
+        @test original == loaded
+      end
+    end
+
+    # singletons inside tuples have no data
+    @testset "(de)serialization Tuple with singletons" begin
+      original = (ZZ, QQ, ZZ(1))
+      test_save_load_roundtrip(path, original) do loaded
+        @test original == loaded
+      end
+    end
+
     @testset "(de)serialization Dict{Vector, T}" for V in (
       1, [matrix(ZZ, [1 2; 3 4]), matrix(ZZ, [6 5; 3 4])]
       )

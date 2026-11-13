@@ -124,7 +124,7 @@ end
 ##############################################################################
 # PermGroup
 
-@register_serialization_type PermGroup uses_id [GAPGroup_attributes;]
+@register_serialization_type PermGroup "PermutationGroup" uses_id [GAPGroup_attributes;]
 
 function save_object(s::SerializerState, G::PermGroup)
   n = degree(G)
@@ -148,7 +148,7 @@ end
 # (Or would it be easier for other systems if the length of the array
 # is equal to the degree of the parent group?)
 
-@register_serialization_type PermGroupElem
+@register_serialization_type PermGroupElem "PermutationGroupElement"
 
 function save_object(s::SerializerState, p::PermGroupElem)
   save_object(s, Vector{Int}(GAPWrap.ListPerm(GapObj(p))))

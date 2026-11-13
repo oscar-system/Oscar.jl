@@ -272,7 +272,10 @@ end
 function save_object(s::SerializerState, obj::Tuple)
   save_data_array(s) do
     for entry in obj
-      if serialize_with_id(typeof(entry))
+      if Base.issingletontype(typeof(entry))
+        # singletons are determined by their type
+        save_object(s, nothing)
+      elseif serialize_with_id(typeof(entry))
         ref = save_as_ref(s, entry)
         save_object(s, ref)
       else
@@ -287,6 +290,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{<:Tuple, <:Tuple})
   p = params(tp)
   entries = load_array_node(s) do i
     S = fieldtype(T, i)
+    Base.issingletontype(S) && return S()
     if serialize_with_id(S)
       return load_ref(s)
     else
@@ -340,7 +344,7 @@ end
 
 ################################################################################
 # Saving and loading dicts
-@register_serialization_type Dict
+@register_serialization_type Dict "Dictionary"
 
 function type_and_params(obj::T) where {S <: Union{Symbol, Int, String},
                                     T <: Dict{S, Any}}
@@ -382,9 +386,13 @@ function save_type_and_params(
       save_type_and_params(s, tp[:key_params], :key_params)
 
       if tp[:value_params] isa Tuple
-        save_data_dict(s, :value_params) do
+        # per-key value types, as a list of [key, type] pairs
+        save_data_array(s, :value_params) do
           for (k, param_tp) in tp[:value_params]
-            save_type_and_params(s, param_tp, Symbol(k))
+            save_data_array(s) do
+              save_object(s, string(k))
+              save_type_and_params(s, param_tp)
+            end
           end
         end
       else
@@ -402,8 +410,20 @@ function load_type_and_params(s::DeserializerState, T::Type{Dict})
     S = type(key_tp)
 
     load_node(s, :value_params) do
-      if node_is_object(s) && !haskey(s, :name) && !haskey(s, type_key)
-        # Heterogeneous Dict{S, Any} — per-key type params stored as dict
+      if node_is_array(s)
+        # Heterogeneous Dict{S, Any} — per-key type params as [key, type] pairs
+        pairs_list = Pair[]
+        load_array_node(s) do _
+          k = load_object(s, String, 1)
+          key = S <: Integer ? parse(Int, k) : S(k)
+          tp = load_node(s, 2) do
+            load_type_and_params(s, decode_type(s))
+          end
+          push!(pairs_list, key => tp)
+        end
+        TypeAndParams(Dict{S, Any}, :key_params => key_tp, :value_params => Tuple(pairs_list))
+      elseif node_is_object(s) && !haskey(s, type_key) && !is_type_node(s)
+        # Heterogeneous Dict{S, Any} — per-key type params stored as dict (before 1.9.0)
         pairs_list = Pair[]
         for k in propertynames(s.obj)
           key = S <: Integer ? parse(Int, string(k)) : S(k)
@@ -487,11 +507,14 @@ function load_object(s::DeserializerState,
   T = type(tp)
   if tp[:value_params] isa Tuple
     # Heterogeneous Dict{S, Any} — per-key type params
-    per_key_params = Dict(k => v for (k, v) in tp[:value_params])
     dict = Dict{S, Any}()
-    for k in propertynames(s.obj)
-      key = S <: Integer ? parse(S, string(k)) : S(k)
-      dict[key] = load_object(s, per_key_params[key], k)
+    for (key, value_tp) in tp[:value_params]
+      if Base.issingletontype(type(value_tp))
+        # singletons have no data
+        dict[key] = type(value_tp)()
+      else
+        dict[key] = load_object(s, value_tp, Symbol(key))
+      end
     end
     return Dict{S, Any}(dict)
   else

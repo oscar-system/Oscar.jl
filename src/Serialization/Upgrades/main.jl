@@ -93,6 +93,13 @@ function upgrade_data(upgrade::Function, s::UpgradeState, dict::AbstractDict)
   return upgraded_dict
 end
 
+# whether `d` is a type given as a dict, rather than the per-key value types of a Dict
+function is_type_dict(d::AbstractDict)
+  haskey(d, "name") && d["name"] isa String || return false
+  all(in(("name", "params", "_ns", "_instance")), keys(d)) || return false
+  return haskey(d, "params") || haskey(d, "_ns") || haskey(d, "_instance")
+end
+
 """
     rename_types(dict::AbstractDict, renamings::AbstractDict{String})
 
@@ -142,10 +149,20 @@ function rename_types(dict::AbstractDict, renamings::AbstractDict{String})
 
         else
           for (k, v) in d["params"]
-            upg_d["params"][k] = upgrade_type(d["params"][k])
+            if k == "value_params" && v isa Vector
+              # per-key value types of a Dict, as [key, type] pairs
+              upg_d["params"][k] = [[kv[1], upgrade_type(kv[2])] for kv in v]
+            elseif k == "value_params" && v isa AbstractDict && !is_type_dict(v)
+              # per-key value types of a Dict, as a dict
+              upg_d["params"][k] = Dict{String, Any}(kk => upgrade_type(vv) for (kk, vv) in v)
+            else
+              upg_d["params"][k] = upgrade_type(v)
+            end
           end
         end
       elseif d["params"] isa Vector
+        upg_d["params"] = upgrade_type(d["params"])
+      elseif d["params"] isa String
         upg_d["params"] = upgrade_type(d["params"])
       end
     end
@@ -363,6 +380,7 @@ include("1.8.0.jl")
 include("1.8.0+1.jl")
 include("1.8.0+2.jl")
 include("1.9.0.jl")
+include("1.9.0+1.jl")
 
 const upgrade_scripts = collect(upgrade_scripts_set)
 sort!(upgrade_scripts; by=version)

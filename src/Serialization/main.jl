@@ -187,18 +187,29 @@ function decode_type(s::DeserializerState)::Type
   end
 
   if haskey(s, :name)
-    if haskey(s, :_instance)
-      name = load_node(s, :name) do; load_json(s, String); end
-      instance = load_node(s, :_instance) do; load_json(s, String); end
-      return get(reverse_type_map[name], instance) do
-        error("unsupported instance '$instance' for decoding")
-      end
-    else
-      return load_node(s, :name) do
-        decode_type(s)
-      end
+    if haskey(s, :_ns)
+      ns = load_node(s, :_ns) do; load_json(s, String); end
+      is_known_namespace(ns) || return ForeignType
+    end
+    name = load_node(s, :name) do; load_json(s, String); end
+    T = decode_type(name)
+    T isa AbstractDict || return T
+    instance = haskey(s, :_instance) ? load_node(() -> decode_instance(s), s, :_instance) : nothing
+    !isnothing(instance) && haskey(T, instance) && return T[instance]
+    # an instance of another system, or none: fall back to the default type
+    return get(T, "default") do
+      error("unsupported instance '$instance' for decoding type '$name'")
     end
   end
+end
+
+# The `_instance` of a type is either a dict holding an instance for each system,
+# of which only the Oscar entry is used, or a string, which is an instance of the
+# system that wrote the file.
+function decode_instance(s::DeserializerState)
+  node_is_string(s) && return load_json(s, String)
+  haskey(s, :Oscar) || return nothing
+  return load_node(s, :Oscar) do; load_json(s, String); end
 end
 
 ################################################################################
@@ -353,7 +364,7 @@ function save_type_and_params(s::SerializerState, tp::TypeAndParams)
   save_data_dict(s) do
     T = type(tp)
     if reverse_type_map[encode_type(T)] isa Dict
-      save_object(s, encode_instance(T), :_instance)
+      save_instance(s, T)
     end
 
     save_type_name(s, T)
@@ -372,7 +383,7 @@ function save_type_and_params(s::SerializerState,
   if reverse_type_map[encode_type(T)] isa Dict
     save_data_dict(s) do
       save_type_name(s, T)
-      save_object(s, encode_instance(T), :_instance)
+      save_instance(s, T)
     end
   else
     save_type_name(s, T, nothing)
@@ -436,6 +447,7 @@ end
 function load_type_array_params(s::DeserializerState)
   load_array_node(s) do _
     T = decode_type(s)
+    T === ForeignType && return load_type_and_params(s, T)
     if is_type_without_params(s)
       node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String))) && return load_ref(s)
       return TypeAndParams(T, nothing)
@@ -473,6 +485,7 @@ function load_type_and_params(s::DeserializerState, T::Type)
               return load_typed_object(s)
             end
             U = decode_type(s)
+            U === ForeignType && return load_type_and_params(s, U)
             if is_type_without_params(s)
               node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String))) && return load_ref(s)
               return TypeAndParams(U, nothing)
@@ -511,6 +524,7 @@ function load_typed_object(s::DeserializerState; override_params::Any = nothing)
     tp = TypeAndParams(type(tp), override_params)
   else
     node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String))) && return load_ref(s)
+    T === ForeignType && return load_foreign_object(s)
     tp = load_type_and_params(s, T, type_key)
   end
   Base.issingletontype(type(tp)) && return type(tp)()
@@ -660,7 +674,7 @@ This should typically only be used for types that do not have a fixed
 normal form for example `PolyRing` and `MPolyRing`.
 
 When registering a type with a "String representation of type" that is shared amongst more than one type, use the `default` flag to declare which type should be loaded by default.
-All other types with the same "String  representation of type" are stored with an additional `_instance` key describing their type. 
+All types with the same "String  representation of type" are stored with an additional `_instance` key describing their type in OSCAR; instances of other systems are ignored when loading, and the default type is loaded instead.
 
 ```
 {
@@ -687,7 +701,7 @@ where as
     ]
   },
   "_type": {
-    "_instance": "fpField",
+    "_instance": {"Oscar": "fpField"},
     "name": "FiniteField"
   },
   "data": "2"
@@ -899,8 +913,12 @@ function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_att
     return polymake_obj
   end
 
-  load_node(s, :_ns) do
-    @req (:Oscar in propertynames(s.obj) || :mrdi in propertynames(s.obj)) "Neither an Oscar nor an mrdi object"
+  known_ns = load_node(s, :_ns) do
+    :Oscar in propertynames(s.obj) || :mrdi in propertynames(s.obj)
+  end
+  if !known_ns
+    @warn "The file uses neither the Oscar nor the mrdi namespace, it is loaded as a Dict"
+    return load_raw_json(s)
   end
 
   # deal with upgrades
