@@ -628,16 +628,23 @@ Base.IteratorSize(::Type{PartitionsFixedNumPartsAndValues{T}}) where T = Base.Si
 # the multiplicities and it misses partitions, see
 # https://github.com/oscar-system/Oscar.jl/issues/6498
 
+# The type of the sums in the search: signed, as differences can be negative,
+# and wider than an unsigned T, as W - T would promote to an unsigned type
+function _sum_type(::Type{T}) where T
+  W = promote_type(T, Int)
+  return W <: Unsigned ? widen(signed(W)) : W
+end
+
 # Return `nothing` if there are obviously no partitions
 function _initial_state(P::PartitionsFixedNumPartsAndValues{T}) where T
   n = base(P)
   k = parts(P)
   v = values(P)
   mu = multiplicities(P)
-  W = promote_type(T, Int)
+  W = _sum_type(T)
 
-  # Values above n never occur. Capping at div(n, v[l]) also keeps the sums
-  # below length(v) * n.
+  # Values above n never occur. Capping at div(n, v[l]) keeps every product
+  # c * v[l] at most n.
   r = searchsortedlast(v, n)
   C = zeros(Int, r + 1)
   sums = zeros(W, r + 1)
@@ -652,6 +659,22 @@ function _initial_state(P::PartitionsFixedNumPartsAndValues{T}) where T
   end
   k > C[end] && return nothing
   k == 0 && !iszero(n) && return nothing
+
+  # The search computes with numbers of absolute value at most n or M, for M
+  # the sum of the k largest available parts. The prefix sums may wrap around,
+  # as only their differences are used.
+  if W <: Base.BitInteger
+    M = zero(W)
+    rest = k
+    l = r
+    while rest > 0
+      m = min(C[l + 1] - C[l], rest)
+      M, overflow = Base.Checked.add_with_overflow(M, W(m * v[l]))
+      overflow && throw(OverflowError("sums of $k parts of size at most $n overflow $W, use ZZRingElem"))
+      rest -= m
+      l -= 1
+    end
+  end
 
   # minsums[t + 1] = minsum(t)
   minsums = Vector{W}(undef, k + 1)

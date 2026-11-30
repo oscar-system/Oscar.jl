@@ -204,8 +204,7 @@ struct PartitionsFixedNumPartsAndValues{T<:IntegerUnion}
 end
 
 # Internal type: state of the iterator, a backtracking search over the
-# multiplicities of the values. `W` is the type of the sums, wider than `T`
-# for small machine integers.
+# multiplicities of the values. `W` is the type of the sums, see `_sum_type`.
 mutable struct PartitionsFixedNumPartsAndValuesState{T<:IntegerUnion, W<:IntegerUnion}
   x::Vector{T}      # current partition, x[1:k - t] is set
   lev::Vector{Int}  # stack of the indices l of the values in use
