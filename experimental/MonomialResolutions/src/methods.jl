@@ -393,13 +393,13 @@ function _binary_vector_divides(a::UInt, b::UInt)
   # a: 1100
   # b: 1010
   # c: 0010
-  (~a & b > 1) && return false, b
-  return true, xor(a, b)
+  (~a & b > 1) && return false, xor(a, b)
+  return true, xor(a, b) & ~UInt(1) + (a%2 + b%2)%2
 end
 
 function _binary_vector_div(a::UInt, b::UInt)
   @assert (~a & b < 2) "division error"
-  return xor(a, b)
+  return xor(a, b) & ~UInt(1) + (a%2 + b%2)%2
 end
 
 # compute a Groebner basis from the given set of generators
@@ -444,15 +444,65 @@ end
 # Reduce an element `a` via `gens`. 
 function reduce!(a::BinVec{CT}, gens::Vector{BinVec{CT}}) where {CT}
   is_zero(a) && return a
-  for b in gens
-    a = reduce!(a, b)
-    is_zero(a) && return a
+  reduction_happened = true
+  while reduction_happened
+    reduction_happened = false
+    for b in gens
+      reduction_happened, a = reduce_with_report!(a, b)
+      is_zero(a) && return a
+      reduction_happened && break
+    end
   end
   return a
 end
 
 # Reduce all terms in `a` by `b`.
+function reduce_with_report!(a::BinVec, b::BinVec)
+  #@show "reducing by $b"
+  is_zero(b) && return false, a
+  is_zero(a) && return false, a
+  p, mon, cb = lead(b)
+  # find the index in `a` which has `p`
+  down = 1
+  up = length(a)
+  q, _, _ = last(a.entries)
+  q < p && return false, a # p is out of bounds for `a`, no cancellation possible
+  if p == q # we hit the spot directly
+    down = up
+  end
+  q, _, _ = first(a.entries)
+  q > p && return false, a # again: out of bounds
+  if p == q 
+    up = down
+  end
+  while up != down
+    middle = down + div(up - down, 2) + 1
+    q, _, _ = a.entries[middle]
+    if q == p
+      up = down = middle
+    elseif q < p
+      down = middle
+    else # q > p
+      up = middle - 1
+    end
+  end
+  q, e, ca = a.entries[up]
+  q != p && return false, a # no overlap and hence no cancellation
+  #@show "reducing component $p"
+  #@show digits(e; base=2)
+  #@show digits(mon; base=2)
+  success, fac = _binary_vector_divides(e, mon)
+  #@show success
+  #@show digits(fac; base=2)
+  !success && return false, a
+  #@show a
+  #@show xor(fac, UInt(1))*(_div(ca, cb)*b)
+  a = addmul!(a, b, xor(fac, UInt(1)), _div(ca, cb)) # addmul!(a, xor(fac, UInt(1))*b, _div(ca, cb))
+  return true, a
+end
+
 function reduce!(a::BinVec, b::BinVec)
+  #@show "reducing by $b"
   is_zero(b) && return a
   is_zero(a) && return a
   p, mon, cb = lead(b)
@@ -471,7 +521,7 @@ function reduce!(a::BinVec, b::BinVec)
   end
   while up != down
     middle = down + div(up - down, 2) + 1
-    q, _ = a.entries[middle]
+    q, _, _ = a.entries[middle]
     if q == p
       up = down = middle
     elseif q < p
@@ -482,8 +532,15 @@ function reduce!(a::BinVec, b::BinVec)
   end
   q, e, ca = a.entries[up]
   q != p && return a # no overlap and hence no cancellation
+  #@show "reducing component $p"
+  #@show digits(e; base=2)
+  #@show digits(mon; base=2)
   success, fac = _binary_vector_divides(e, mon)
+  #@show success
+  #@show digits(fac; base=2)
   !success && return a
+  #@show a
+  #@show xor(fac, UInt(1))*(_div(ca, cb)*b)
   a = addmul!(a, b, xor(fac, UInt(1)), _div(ca, cb)) # addmul!(a, xor(fac, UInt(1))*b, _div(ca, cb))
   return a
 end
@@ -501,18 +558,40 @@ _div(a, b) = divexact(a, b)
 # the order of the reduction, as would be desirable, 
 # leaves the scope of the available arithmetic here by 
 # introducing monomials with quadratic terms.
-function interreduce!(gens::Vector{BinVec{CT}}) where {CT}
+function interreduce!(gens::Vector{BinVec{CT}}; pull_factors::Bool=false) where {CT}
   result = sizehint!(Vector{BinVec{CT}}(), size(gens))
   for (k, v) in enumerate(gens)
+    #@show "reducing $k-th generator $v by $(sum(!is_zero(x) for x in result; init=0)) elements"
+    v = reduce!(v, result)
+    #@show "done with reduction of $k-th generator"
+    is_zero(v) && continue
+    if pull_factors
+      v = pull_factors!(v)
+    end
     for (ind, g) in enumerate(result)
+      #@show "reducing $ind-th element of result $g"
       result[ind] = reduce!(g, v)
     end
     #result = filter!(!is_zero, result) # turns out to be better postponed until the end, because it triggers massive reallocations.
-    v = reduce!(v, result)
-    is_zero(v) && continue
     push!(result, v)
   end
+  pull_factors && return filter!(!is_zero, pull_factors!.(result))
   return filter!(!is_zero, result)
+end
+
+function pull_factors!(v::BinVec{CT}) where {CT}
+  #@show "before: $v"
+  ee = ~UInt(0)
+  for (_, e, _) in v.entries
+    ee &= e
+  end
+  ee < 2 && return v
+  ee = ~ee & ~UInt(1) + UInt(1)
+  for (k, (i, e, c)) in enumerate(v.entries)
+    v.entries[k] = (i, e & ee, c)
+  end
+  #@show "after: $v"
+  return v
 end
 
 # Experimental version of interreduction by bisection which is still buggy.
@@ -557,6 +636,7 @@ end
 # the input is a Groebner basis!
 function _syzygies(gens::Vector{BinVec{CT}}) where {CT}
   result = BinVec{CT}[]
+  #@assert all(isone(length(g)) for g in gens)
   for (i, v) in enumerate(gens)
     p, m, cv = lead(v)
     for j in i+1:length(gens)
@@ -656,21 +736,28 @@ function resolution!(g::Vector{BinVec{CT}};
     is_minimal::Bool=false, is_sorted::Bool=false, is_normalized::Bool=false,
     upper_bound::Union{AbstractAlgebra.PosInf, Int}=AbstractAlgebra.PosInf()
   ) where {CT}
+  #@show "resolution! 1"
   if !is_normalized
     g = normalize!(g)
   end
+  #@show "resolution! 2"
   if !is_minimal
     g = interreduce!(g)
   end
+  #@show "resolution! 3"
+  #@show [first(lead(v)) for v in g]
   if !is_sorted
     g = sort!(g; lt=_lt_rev_pos)
   end
+  #@show [first(lead(v)) for v in g]
   result = Vector{BinVec{CT}}[g]
   is_empty(g) && return result
   kk = coeff_parent(first(g))
   # outer loop iterating over the homological index of the resolution
   while !isempty(last(result)) && length(result) <= upper_bound
+    #@show length(result)
     vd = last(result)
+    #@show length(vd)
     # We create a dictionary which records at which indices 
     # the position of the leading term jumps. 
     # The elements come in ordered. This allows more speedy 
@@ -748,6 +835,9 @@ function resolution!(g::Vector{BinVec{CT}};
       end
       init += length(leads)
     end
+    #@show [Int(first(lead(v))) for v in next]
+    next = sort!(next; lt=_lt_rev_pos)
+    #@show [Int(first(lead(v))) for v in next]
     push!(result, next)
   end
   return result
@@ -891,18 +981,28 @@ end
 # Compute a list of pairs `(i, j)` of indices which 
 # give a small Groebner basis for the syzygies. 
 function minimal_pairs(v::Vector{BinVec{CT}}) where {CT}
-  s = interreduce!(_syzygies(v))
+  s = interreduce!(_syzygies(v); pull_factors=true)
+  #@show check_syzygies(s, v)
+  #@show s
   result = sizehint!(Tuple{Int, Int, UInt}[], div(length(v)^2, 2))
-  for ss in s
+  for (ind, ss) in enumerate(s)
+    #@show ind, ss
     @assert length(ss.entries) == 2
-    (i, a), (j, b) = ss.entries
-    _, e = lead(v[i])
-    _, f = lead(v[j])
+    (i, a, ca), (j, b, cb) = ss.entries
+    #@show digits(a; base=2)
+    #@show digits(b; base=2)
+    @assert isnothing(ca) && isnothing(cb)
+    _, e, ci = lead(v[i])
+    _, f, cj = lead(v[j])
+    #@show digits(e; base=2)
+    #@show digits(f; base=2)
+    @assert isnothing(ci) && isnothing(cj)
     ee = _binary_vector_lcm(e, f)
+    #@show digits(ee; base=2)
     success, q = _binary_vector_divides(ee, a)
-    @assert success && q == e
+    @assert success && xor(e, q) < 2 "lcm error"
     success, q = _binary_vector_divides(ee, b)
-    @assert success && xor(q, f) < 2
+    @assert success && xor(f, q) < 2 "lcm error"
     push!(result, (i, j, ee))
   end
   return result
@@ -1156,4 +1256,17 @@ function normalize!(g::Vector{BinVec{CT}}) where {CT}
 end
 
 coefficient_ring(res::SquarefreeMonomialResolution) = coefficient_ring(base_ring(res.I))
+
+function check_syzygies(s::Vector{BinVec{CT}}, g::Vector{BinVec{CT}}) where {CT}
+  for (k, syz) in enumerate(s)
+    #@show k, syz
+    res = BinVec(coeff_parent(syz))
+    for (i, e, c) in syz.entries
+      #@show g[i]
+      res = addmul!(res, g[i], e, c)
+    end
+    is_zero(res) || error("$k-th element is not a syzygy")
+  end
+  return true
+end
 
