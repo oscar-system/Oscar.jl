@@ -96,15 +96,16 @@ so that we can add a proper OSCAR interface for it.
   a Gröbner basis is computed when needed and cached in the ideal.
   `groebner_basis(I)` returns the Gröbner basis explicitly.
 
-- **The monomial ordering for computing Groebner bases
+- **The monomial ordering for computing Gröbner bases
   is not fixed by the choice of ring.**
   By default, OSCAR uses the degree reverse lexicographic ordering
-  (`dp` in Singular) except if the given ring is ZZ-graded with
-  positive weights. Then, the respective weighted ordering is used
+  (`dp` in Singular) except if the given ring is ``\mathbb{Z}``-graded
+  with positive weights. Then, the respective weighted ordering is used
   (`wp` in Singular). Other orderings are passed to `groebner_basis`
-  as a keyword argument,  for example `groebner_basis(I; ordering =
-  lex(R))` for `lp`. Standard bases w.r.t. local orderings such as `ds`
-  are computed with `standard_basis(I; ordering = negdegrevlex(R))`.
+  as a keyword argument, for example
+  `groebner_basis(I; ordering = lex(R))` for `lp`.
+  Standard bases w.r.t. local orderings such as `ds` are computed with
+  `standard_basis(I; ordering = negdegrevlex(R))`.
   The option `option(redSB);` corresponds to the keyword argument
   `complete_reduction = true`.
 
@@ -118,10 +119,11 @@ so that we can add a proper OSCAR interface for it.
 - **Graded rings are explicit.**
   Functions that need a grading, such as `hilbert_series` and
   `betti_table`, work on (quotients of) graded polynomial rings.
-  Given a yet ungraded multivariate polynomial ring `R`, `grade(R)`
+  Given an ungraded multivariate polynomial ring `R`, `grade(R)`
   returns the standard graded version of `R` together with
-  its variables. For other gradings, enter elements of a finitely
-  generated abelian group (`grading_group`) as weights for the variables.
+  its variables. For other gradings, pass the weights of the variables
+  to `grade`, as integers (`grade(R, [1, 2])`) or as elements of a
+  finitely generated abelian group, the `grading_group` of the result.
 
 ## Common Singular commands and their OSCAR counterparts
 
@@ -162,17 +164,17 @@ so that we can add a proper OSCAR interface for it.
 | `dim(std(I))` | `dim(I)` |
 | `vdim(std(I))` | `vector_space_dimension(quo(R, I)[1])` |
 | `kbase(std(I))` | `monomial_basis(quo(R, I)[1])` |
-| `hilb(std(I))` | `hilbert_series(quo(grade(R)[1], I)[1])` |
+| `hilb(std(I))` | `hilbert_series(quo(S, I)[1])` for `I` in a graded ring `S` |
 | `reduce(f, std(I))`, `NF(f, std(I))` | `normal_form(f, I)` |
 | `division(f, I)` | `divrem(f, gens(I))` |
 | `lift(I, f)` | `coordinates(f, I)` |
 | `radical(I)` | `radical(I)` |
-| `primdecGTZ(I)`  | `primary_decomposition(I)` |
+| `primdecGTZ(I)` | `primary_decomposition(I)` |
 | `minAssGTZ(I)` | `minimal_primes(I)` |
 | `eliminate(I, x*y)` | `eliminate(I, [x, y])` |
 | `intersect(I, J)`, `quotient(I, J)` | `intersect(I, J)`, `quotient(I, J)` |
 | `sat(I, J)` | `saturation(I, J)`, `saturation_with_index(I, J)` |
-| `qring Q = std(I);` | `Q, _ = quo(R, I)` |
+| `qring Q = std(I);` | `Q = quo(R, I)[1]` |
 | `normal(I)` | `normalization(quo(R, I)[1])` |
 
 ### Matrices and modules
@@ -187,5 +189,5 @@ so that we can add a proper OSCAR interface for it.
 | `module M = [x, y], [y, x];` | `M, _ = sub(F, [F([x, y]), F([y, x])])` |
 | `std(M)`, `groebner(M)` | `standard_basis(M)`, `groebner_basis(M)` |
 | `syz(I)` | `syzygy_generators(gens(I))` |
-| `resolution F =sres(I, 0)` | `F = free_resolution(quo(base_ring(I), I)[1]) `
-| `betti(F)` | `minimal_betti_table(F)` |
+| `resolution F = sres(I, 0);` | `F = free_resolution(quo(R, I)[1])` |
+| `betti(F)` | `minimal_betti_table(F)` for `I` in a graded ring |
