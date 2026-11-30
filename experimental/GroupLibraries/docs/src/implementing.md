@@ -106,3 +106,15 @@ Such a library also implements `find`.
 Its method creates the selection from
 `_split_filters(L, _filter_pairs(L, filters, kwargs))`, with no keys and
 with the options of `find` in `S.options`; see `character_tables.jl`.
+
+## Information about the data
+
+A library can describe its data by methods of `information(L)`,
+`information(L, k)` and `information(L, id)`, see [`information`](@ref).
+Each returns `LibraryInformation(title; lines, references, filters)`, where
+`lines` are the lines of the overview, `references` are keys in
+`docs/oscar_references.bib`, and `filters` are the functions the library
+decides from precomputed data, as returned by
+[`precomputed_filters`](@ref).
+`_count_line`, `_filters_line`, `_availability_line` and
+`_gap_package_version` produce the usual lines; see `transitive_groups.jl`.
