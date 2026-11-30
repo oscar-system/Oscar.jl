@@ -1350,3 +1350,46 @@ function bergman_fan(M::Matroid, convention::Union{typeof(min),typeof(max)} = mi
 end
         
         
+
+@doc raw"""
+    broken_circuit_complex(M::Matroid, ord::GroundsetType=matroid_groundset(M))
+
+Return the broken circuit complex of the matroid `M` with respect to the
+total order of the ground set given by `ord`, which lists all elements of the ground set
+in increasing order.
+A *broken circuit* is a circuit with its maximal element (with respect to `ord`) removed.
+The broken circuit complex is the simplicial complex consisting of all subsets of the
+ground set that contain no broken circuit. The matroid `M` must be loopless.
+
+The vertices of the returned complex are labeled $1, \ldots, n$ following the order of
+`matroid_groundset(M)`.
+
+# Examples
+```jldoctest; filter = Main.Oscar.doctestfilter_hash_changes_in_1_13()
+julia> M = uniform_matroid(2, 3)
+Matroid of rank 2 on 3 elements
+
+julia> K = broken_circuit_complex(M)
+Abstract simplicial complex of dimension 1 on 3 vertices
+
+julia> facets(K)
+2-element Vector{Set{Int64}}:
+ Set([3, 1])
+ Set([2, 3])
+
+julia> facets(broken_circuit_complex(M, [3, 2, 1]))
+2-element Vector{Set{Int64}}:
+ Set([2, 1])
+ Set([3, 1])
+```
+"""
+function broken_circuit_complex(M::Matroid, ord::GroundsetType=matroid_groundset(M))
+  @req length(ord) == length(M) && issetequal(ord, M.groundset) "ord must be a total order of the ground set"
+  @req is_loopless(M) "the matroid must be loopless"
+  # computed here rather than via Polymake.topaz.broken_circuit_complex, which
+  # mishandles circuits not containing the first element for some orders
+  pos = Dict(M.gs2num[e] => i for (i, e) in enumerate(ord))
+  bcs = [setdiff(C, argmax(e -> pos[e], C)) for C in (_gs_to_indices(C, M.gs2num) for C in circuits(M))]
+  F = [B for B in (_gs_to_indices(B, M.gs2num) for B in bases(M)) if !any(bc -> issubset(bc, B), bcs)]
+  return simplicial_complex(F)
+end

@@ -351,6 +351,7 @@ export blocks
 export bond_matroid
 export borcherds_method
 export boundary_lattice_points
+export broken_circuit_complex
 export build_ctx
 export build_doc
 export bump!

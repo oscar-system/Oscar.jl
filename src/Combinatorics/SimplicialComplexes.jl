@@ -825,14 +825,3 @@ end
 function is_shifted(K::SimplicialComplex)
   return pm_object(K).SHIFTED
 end
-
-function broken_circuit_complex(M::Matroid, ord::Vector{Int})
-  return SimplicialComplex(
-    Polymake.topaz.broken_circuit_complex(pm_object(M), Polymake.to_zero_based_indexing(ord))
-  )
-end
-
-function broken_circuit_complex(M::Matroid{<:ElementType}, ord::Vector{<:ElementType}) 
-  int_ord = [M.gs2num[i] for i in ord]
-  return broken_circuit_complex(M, int_ord)
-end

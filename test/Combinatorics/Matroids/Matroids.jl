@@ -497,4 +497,20 @@
         M = matroid_from_bases([[]], 4)
         @test f_vector(bergman_fan(M)) == ZZRingElem[]
     end
+
+    @testset "broken_circuit_complex" begin
+        # f-vector of the broken circuit complex gives the coefficients of the characteristic polynomial
+        M = fano_matroid()
+        @test f_vector(broken_circuit_complex(M)) == [7, 14, 8]
+        @test f_vector(broken_circuit_complex(M, reverse(matroid_groundset(M)))) == [7, 14, 8]
+
+        M = uniform_matroid(2, 3)
+        @test Set(facets(broken_circuit_complex(M))) == Set([Set([1, 3]), Set([2, 3])])
+        @test Set(facets(broken_circuit_complex(M, [1, 3, 2]))) == Set([Set([1, 2]), Set([2, 3])])
+
+        N = matroid_from_bases([["a", "b"], ["a", "c"], ["b", "c"]], ["a", "b", "c"])
+        @test Set(facets(broken_circuit_complex(N, ["c", "b", "a"]))) == Set([Set([1, 2]), Set([1, 3])])
+        @test_throws ArgumentError broken_circuit_complex(N, ["a", "b"])
+        @test_throws ArgumentError broken_circuit_complex(matroid_from_bases([[1]], 2))
+    end
 end

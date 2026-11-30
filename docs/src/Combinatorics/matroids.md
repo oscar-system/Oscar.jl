@@ -115,6 +115,7 @@ matroid_hex(M::Matroid)
 automorphism_group(M::Matroid)
 matroid_base_polytope(M::Matroid)
 bergman_fan(M::Matroid, convention::Union{typeof(min),typeof(max)} = min; fan_structure::Symbol = :coarse)
+broken_circuit_complex(M::Matroid, ord::GroundsetType=matroid_groundset(M))
 ```
 
 ### Tutte Group
