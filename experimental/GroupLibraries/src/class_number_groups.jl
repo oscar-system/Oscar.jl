@@ -14,8 +14,8 @@ The groups are provided by the GAP package
 A group is returned as `PcGroup` if it is solvable and as `PermGroup`
 otherwise; if `T` is given, each group is converted to type `T`.
 
-[`find(L::GroupLibrary, filters...)`](@ref) supports the same functions as
-for [`small_groups_library`](@ref).
+For [`find(L::GroupLibrary, filters...)`](@ref), the library evaluates the
+same functions as [`small_groups_library`](@ref).
 The library knows the `order` of its groups without constructing them.
 
 # Examples

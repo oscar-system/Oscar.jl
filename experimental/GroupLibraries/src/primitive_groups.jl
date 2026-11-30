@@ -15,8 +15,8 @@ and requires that `G` is primitive on `1:d`.
 [`find(L::GroupLibrary, filters...)`](@ref) accepts `number_of_moved_points`
 in place of `degree`; the two agree for the groups in the library.
 
-[`find(L::GroupLibrary, filters...)`](@ref) supports the same functions as
-for [`transitive_groups_library`](@ref).
+For [`find(L::GroupLibrary, filters...)`](@ref), the library evaluates the
+same functions as [`transitive_groups_library`](@ref).
 
 # Examples
 ```jldoctest

@@ -8,7 +8,8 @@ identification are available, depends on the library.
 | Expression | Meaning |
 |:---|:---|
 | `L[k, i]` | the group with identifier `(k, i)` |
-| `find(L, filters...)` | a lazy selection `S` of groups |
+| `find(L, filters...; kwargs...)` | a lazy selection `S` of groups |
+| `count(L, filters...; kwargs...)` | the number of groups in `find(L, filters...; kwargs...)` |
 | `for G in S`, `collect(S)`, `first(S)`, `isempty(S)` | the groups in `S` |
 | `length(S)` | the number of groups in `S` |
 | `keys(S)` | the identifiers of the groups in `S` |
@@ -18,6 +19,7 @@ identification are available, depends on the library.
 ```@docs
 Oscar.GroupLibrary
 find(L::Oscar.GroupLibrary, filters...)
+count(L::Oscar.GroupLibrary, filters...)
 identify
 has_groups
 has_number_of_groups

@@ -14,10 +14,9 @@ they are provided by the GAP package `PerfGrp` [PerfGrp](@cite).
 
 The groups have type `T`, which can be `PermGroup` or `FPGroup`.
 
-[`find(L::GroupLibrary, filters...)`](@ref) supports every function that is
-defined for groups of type `T`.
-The library stores no properties of its groups, hence a filter besides
-the order is evaluated on each group of the given orders.
+The library stores no properties of its groups, hence
+[`find(L::GroupLibrary, filters...)`](@ref) checks every filter besides the
+order on each group of the given orders.
 
 # Examples
 ```jldoctest

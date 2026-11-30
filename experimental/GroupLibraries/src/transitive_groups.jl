@@ -17,8 +17,8 @@ and requires that `G` is transitive on `1:d`.
 [`find(L::GroupLibrary, filters...)`](@ref) accepts `number_of_moved_points`
 in place of `degree`; the two agree for the groups in the library.
 
-[`find(L::GroupLibrary, filters...)`](@ref) supports the functions
-`degree`, `exponent`, `is_abelian`, `is_almost_simple`, `is_cyclic`,
+For [`find(L::GroupLibrary, filters...)`](@ref), the library evaluates the
+functions `degree`, `exponent`, `is_abelian`, `is_almost_simple`, `is_cyclic`,
 `is_nilpotent`, `is_perfect`, `is_primitive`, `is_quasisimple`, `is_simple`,
 `is_sporadic_simple`, `is_solvable`, `is_supersolvable`, `is_transitive`,
 `number_of_conjugacy_classes`, `number_of_moved_points`, `order`,

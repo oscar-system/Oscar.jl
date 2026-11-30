@@ -69,7 +69,7 @@ end
 
     @test_throws ArgumentError find(L)
     @test_throws ArgumentError find(L, is_abelian)
-    @test_throws ArgumentError find(L, 8, gens)
+    @test_throws ArgumentError collect(find(L, 8, gens))
     @test_throws ArgumentError find(L, 8, 5)
     @test_throws ArgumentError L[1, 2]
   end
@@ -157,6 +157,37 @@ end
     P = groups_with_class_number_library(PermGroup)
     @test collect(find(P, 3)) isa Vector{PermGroup}
     @test first(find(P, 3, !is_abelian)) isa PermGroup
+  end
+
+  # Keyword arguments, `in`, `==` and conditions that are functions select
+  # the same groups as pairs, lists and checking each group.
+  @testset "forms of filters" begin
+    L = small_groups_library()
+    ids(S) = collect(keys(S))
+    @test ids(find(L; order=16, is_abelian=false)) == ids(find(L, 16, !is_abelian))
+    @test ids(find(L, :order => 16, :is_abelian => false)) == ids(find(L, 16, !is_abelian))
+    @test ids(find(L; order=16, is_abelian)) == ids(find(L, 16, is_abelian))
+    @test ids(find(L; order=in(1:10), exponent=(==)(2))) == ids(find(L, 1:10, exponent => 2))
+    @test ids(find(L, order => <=(10), order => isodd)) == ids(find(L, [1, 3, 5, 7, 9]))
+    @test string(find(L, 16, exponent => >(4), !is_abelian)) ==
+      "Selection of small groups: order => 16, !is_abelian, exponent => >(4)"
+
+    S = find(L, 16, exponent => >(4))
+    @test ids(S) == [id for id in ids(find(L, 16)) if exponent(L[id]) > 4]
+    @test length(S) == count(L, 16, exponent => >(4)) == 6
+    @test count(L, [8, 16]) == count(L, 8) + count(L, 16)
+
+    T = transitive_groups_library()
+    p(G) = is_cyclic(center(G)[1])
+    @test ids(find(T, 4, p)) == [id for id in ids(find(T, 4)) if p(T[id])]
+    @test ids(find(T, 4, !p)) == [(4, 2)]
+    P = perfect_groups_library()
+    @test ids(find(P; order=1:200, is_simple=false)) == [(1, 1), (120, 1)]
+
+    @test_throws ArgumentError find(L; order=isodd)
+    @test_throws ArgumentError find(L, 16; no_such_filter=1)
+    @test_throws ArgumentError find(L, 16, exponent => "4")
+    @test_throws ArgumentError find(L, 16, order)
   end
 
   # only the GAP package SOTGrps provides the groups of order 2662

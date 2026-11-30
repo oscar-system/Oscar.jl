@@ -14,10 +14,11 @@ The groups are provided by the GAP packages `SmallGrp` [SmallGrp](@cite),
 A group is returned as `PcGroup` if it is solvable and as `PermGroup`
 otherwise; if `T` is given, each group is converted to type `T`.
 
-[`find(L::GroupLibrary, filters...)`](@ref) supports the functions
-`exponent`, `is_abelian`, `is_almost_simple`, `is_cyclic`, `is_nilpotent`,
-`is_perfect`, `is_quasisimple`, `is_simple`, `is_sporadic_simple`,
-`is_solvable`, `is_supersolvable`, `number_of_conjugacy_classes`, `order`.
+For [`find(L::GroupLibrary, filters...)`](@ref), the library evaluates the
+functions `exponent`, `is_abelian`, `is_almost_simple`, `is_cyclic`,
+`is_nilpotent`, `is_perfect`, `is_quasisimple`, `is_simple`,
+`is_sporadic_simple`, `is_solvable`, `is_supersolvable`,
+`number_of_conjugacy_classes`, `order`.
 For most orders the library knows `is_abelian`, `is_nilpotent`, `is_solvable`
 and `is_supersolvable` of its groups without constructing them.
 

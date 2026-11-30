@@ -50,13 +50,16 @@ julia> identify(L, G)
 abstract type GroupLibrary{T} end
 
 # The groups of `library` whose primary key lies in `keys` and which satisfy
-# the filters `rest`; `gaprest` is `rest` in the form GAP's selection
-# functions expect.
+# the filters `rest` and `checked`, each a pair `func => condition`.
+# The library evaluates `rest`; `gaprest` is `rest` in the form GAP's
+# selection functions expect. `checked` is evaluated on each group the
+# library returns.
 struct GroupLibrarySelection{L<:GroupLibrary,K<:IntegerUnion}
   library::L
   keys::Vector{K}
   rest::Tuple
   gaprest::Vector{Any}
+  checked::Tuple
 end
 
 ################################################################################
@@ -69,7 +72,7 @@ end
 #   _name(L)::String           used for printing
 #   _primary_key(L)            the function whose value is the primary key
 #   _key_type(L)               type of the two entries of an identifier
-#   _filter_attrs(L)           supported filters, or `nothing` for any function
+#   _filter_attrs(L)           the filters the library evaluates, or `nothing`
 #   _number(L, k)              number of groups with primary key `k`
 #   getindex, identify, has_groups, has_number_of_groups, has_identification
 #
@@ -81,18 +84,101 @@ end
 
 _is_primary_key(L::GroupLibrary, f) = f === _primary_key(L)
 
+# `nothing` if `x` is neither a value of the primary key nor a vector of
+# values; `<=(n)` and `<(n)` bound the positive integers
+function _key_values(::GroupLibrary, x)
+  (x isa Bool || x isa AbstractVector{Bool}) && return nothing
+  x isa IntegerUnion && return [x]
+  x isa AbstractVector{<:IntegerUnion} && return x
+  x isa Base.Fix2{typeof(<=),<:IntegerUnion} && return 1:x.x
+  x isa Base.Fix2{typeof(<),<:IntegerUnion} && return 1:(x.x - 1)
+  return nothing
+end
+
 _wrap(::GroupLibrary{GAPGroup}, G::GapObj) = _oscar_group(G)
 _wrap(::GroupLibrary{T}, G::GapObj) where {T} = T(_oscar_group(G))
 
 function _translate(L::GroupLibrary, rest::Tuple)
   attrs = _filter_attrs(L)
-  attrs === nothing || return translate_group_library_args(rest; filter_attrs=attrs)
+  attrs === nothing && return Any[]
+  return translate_group_library_args(rest; filter_attrs=attrs)
+end
 
-  for f in rest
-    f isa Pair || f isa Function ||
-      throw(ArgumentError("expected a function or a pair, got $f"))
+################################################################################
+#
+#  Filters
+#
+#  `find` turns each filter into a pair `func => condition`.
+#
+################################################################################
+
+# the function that a keyword argument or a `Symbol` names
+function _filter_key(L::GroupLibrary, name::Symbol)
+  @req isdefined(Oscar, name) "there is no filter $name"
+  f = getfield(Oscar, name)
+  @req f isa Function "there is no filter $name"
+  return f
+end
+
+# `in(list)` and `==(value)` are the explicit forms of a list and a value
+_unwrap(c) = c
+_unwrap(c::Base.Fix2{typeof(in),<:AbstractVector}) = c.x
+_unwrap(c::Base.Fix2{typeof(==)}) = c.x isa AbstractVector ? c : c.x
+
+_filter_pair(::GroupLibrary, f) = throw(ArgumentError("expected a function or a pair, got $f"))
+_filter_pair(::GroupLibrary, f::Function) = f => true
+_filter_pair(::GroupLibrary, f::ComposedFunction{typeof(!)}) = f.inner => false
+
+function _filter_pair(L::GroupLibrary, (f, c)::Pair)
+  f isa Symbol && (f = _filter_key(L, f))
+  # `find(L; is_abelian)` passes the function as its own value
+  c === f && return f => true
+  return f => _unwrap(c)
+end
+
+# the positional filters of `find`, then its keyword arguments
+function _filter_pairs(L::GroupLibrary, filters::Tuple, kwargs)
+  return Pair[
+    [_filter_pair(L, f) for f in filters]
+    [_filter_pair(L, name => c) for (name, c) in kwargs]
+  ]
+end
+
+# the filters the library evaluates, and those to check on each group
+function _split_filters(L::GroupLibrary, filters)
+  attrs = _filter_attrs(L)
+  rest = Pair[]
+  checked = Pair[]
+  for (f, c) in filters
+    if attrs === nothing || !haskey(attrs, f) || c isa Function
+      push!(checked, f => c)
+      continue
+    end
+
+    T = attrs[f][1]
+    # `Bool <: Integer`, so `order => true` would pass as an order
+    @req c isa T && (T === Bool || !(c isa Bool)) "bad argument $c for function $f"
+    push!(rest, f => c)
   end
-  return Any[]
+  return Tuple(rest), Tuple(checked)
+end
+
+# whether `G` satisfies all of `filters`
+function _satisfies(G, filters)
+  for (f, c) in filters
+    v = f(G)
+    if c isa Bool
+      @req v isa Bool "$f returns $v, not `true` or `false`"
+      v == c || return false
+    elseif c isa Function
+      c(v)::Bool || return false
+    elseif c isa AbstractVector
+      v in c || return false
+    else
+      v == c || return false
+    end
+  end
+  return true
 end
 
 function _check_groups(L::GroupLibrary, k)
@@ -106,7 +192,7 @@ function _pairs_by_index(S::GroupLibrarySelection{L,K}, k) where {L,K}
   candidates = (((k, K(i)), lib[k, i]) for i in 1:Int(_number(lib, k)))
   isempty(S.rest) && return candidates
 
-  return Iterators.filter(p -> _matches_group_library_filters(p[2], S.rest), candidates)
+  return Iterators.filter(p -> _satisfies(p[2], S.rest), candidates)
 end
 
 _pairs(S::GroupLibrarySelection, k) = _pairs_by_index(S, k)
@@ -151,21 +237,34 @@ end
 ################################################################################
 
 @doc raw"""
-    find(L::GroupLibrary, filters...)
+    find(L::GroupLibrary, filters...; kwargs...)
 
-Return a lazy selection of the groups in `L` that satisfy all of `filters`.
-Each filter has one of the following forms.
+Return a lazy selection of the groups in `L` that satisfy all of `filters`
+and `kwargs`.
+A filter prescribes the value of a function `func` of the groups. It is
+written `func => cond`, or `name = cond` as a keyword argument, where `name`
+is the name of `func`. A function that returns `true` or `false` can also be
+given as `func` or `!func`, which means `func => true` or `func => false`.
+The condition `cond` is one of the following.
 
-- `func => value` selects groups for which `func` returns `value`
-- `func => list` selects groups for which `func` returns an element of `list`
-- `func` selects groups for which `func` returns `true`
-- `!func` selects groups for which `func` returns `false`
+- A value: `func` must return it.
+- A vector or range: `func` must return one of its elements.
+- `in(list)` or `==(value)`: the same, written explicitly.
+- Any other function: it must return `true` for the value of `func`,
+  for example `>(4)` or `isodd`.
 
-At least one filter must restrict the primary key of `L`.
+Any function of the groups can be a filter.
+The documentation of each library lists the functions the library evaluates
+itself; other filters, and conditions that are functions, are checked on
+each group the library returns.
+A keyword argument without value, as `is_abelian` in
+`find(L; order = 16, is_abelian)`, means `is_abelian = true`.
+
+The filters must restrict the primary key of `L` to finitely many values;
+`<=(n)` and `<(n)` do so.
 A leading integer or vector of integers abbreviates such a filter,
 so `find(L, 16)` means `find(L, order => 16)` for a library whose primary
 key is the order.
-The documentation of each library lists the functions it supports.
 
 Creating the selection `S` computes nothing. Afterwards
 
@@ -215,28 +314,65 @@ julia> [describe(G) for G in find(L, 8)]
 
 julia> length(find(L, order => 512, is_abelian))
 30
+
+julia> find(L; order = 16, is_abelian = false)
+Selection of small groups: order => 16, !is_abelian
+
+julia> count(L, 16, exponent => >(4))
+6
 ```
 """
-function find(L::GroupLibrary, filters...)
+function find(L::GroupLibrary, filters...; kwargs...)
   key = _primary_key(L)
   K = _key_type(L)
+  if !isempty(filters) && _key_values(L, filters[1]) !== nothing
+    filters = (key => filters[1], Base.tail(filters)...)
+  end
+
   keyvals = nothing
-  rest = []
-  for f in _expand_key_shorthand(filters, key)
-    if f isa Pair && _is_primary_key(L, f[1])
-      vals = f[2] isa IntegerUnion ? [f[2]] : f[2]
-      @req vals isa AbstractVector{<:IntegerUnion} "bad argument $(f[2]) for function $key"
+  keyconds = []
+  rest = Pair[]
+  for (f, c) in _filter_pairs(L, filters, kwargs)
+    if !_is_primary_key(L, f)
+      push!(rest, f => c)
+      continue
+    end
+
+    vals = _key_values(L, c)
+    if vals !== nothing
       keyvals = keyvals === nothing ? collect(vals) : intersect(keyvals, vals)
     else
-      push!(rest, f)
+      @req c isa Function "bad argument $c for function $key"
+      push!(keyconds, c)
     end
   end
-  @req keyvals !== nothing "must specify a filter for $key"
+  @req keyvals !== nothing "must restrict $key to finitely many values"
 
   keyvals = sort!(unique!(K[k for k in keyvals if k >= 1]))
-  rest = Tuple(rest)
-  return GroupLibrarySelection(L, keyvals, rest, _translate(L, rest))
+  filter!(k -> all(c -> c(k), keyconds), keyvals)
+  rest, checked = _split_filters(L, rest)
+  return GroupLibrarySelection(L, keyvals, rest, _translate(L, rest), checked)
 end
+
+@doc raw"""
+    count(L::GroupLibrary, filters...; kwargs...)
+
+Return the number of groups in `L` that satisfy all of `filters` and
+`kwargs`, that is, `length(find(L, filters...; kwargs...))`;
+see [`find(L::GroupLibrary, filters...)`](@ref).
+
+# Examples
+```jldoctest
+julia> count(transitive_groups_library(), degree = 2:10, is_primitive)
+48
+```
+"""
+function Base.count(L::GroupLibrary, filters...; kwargs...)
+  return length(find(L, filters...; kwargs...))
+end
+
+# more specific than `count(f, A::AbstractArray)`
+Base.count(L::GroupLibrary, k::AbstractArray; kwargs...) = length(find(L, k; kwargs...))
 
 @doc raw"""
     identify(L::GroupLibrary, G)
@@ -327,8 +463,16 @@ function Base.eltype(::Type{<:GroupLibrarySelection{<:GroupLibrary{T}}}) where {
   return T
 end
 
+# the pairs `(id, group)` of `S`; the library evaluates the filters `S.rest`,
+# here the groups it returns are checked against `S.checked`
+function _selected(S::GroupLibrarySelection)
+  ps = Iterators.flatten(_pairs(S, k) for k in S.keys)
+  isempty(S.checked) && return ps
+  return Iterators.filter(p -> _satisfies(p[2], S.checked), ps)
+end
+
 function Base.iterate(S::GroupLibrarySelection)
-  groups = Iterators.flatten((G for (_, G) in _pairs(S, k)) for k in S.keys)
+  groups = (G for (_, G) in _selected(S))
   return _advance(groups, iterate(groups))
 end
 
@@ -339,40 +483,52 @@ end
 _advance(groups, next) = next === nothing ? nothing : (next[1], (groups, next[2]))
 
 function Base.length(S::GroupLibrarySelection)
-  return sum(k -> Int(_count(S, k)), S.keys; init=0)
+  isempty(S.checked) && return sum(k -> Int(_count(S, k)), S.keys; init=0)
+  return count(Returns(true), _selected(S))
 end
 
-Base.keys(S::GroupLibrarySelection) = Iterators.flatten(_ids(S, k) for k in S.keys)
+function Base.keys(S::GroupLibrarySelection)
+  isempty(S.checked) && return Iterators.flatten(_ids(S, k) for k in S.keys)
+  return (id for (id, _) in _selected(S))
+end
 
 # Base's fallback would run through the selection twice, once for the
 # identifiers and once for the groups
-function Base.pairs(S::GroupLibrarySelection)
-  return Iterators.flatten((id => G for (id, G) in _pairs(S, k)) for k in S.keys)
+Base.pairs(S::GroupLibrarySelection) = (id => G for (id, G) in _selected(S))
+
+function Base.isempty(S::GroupLibrarySelection)
+  isempty(S.checked) && return all(k -> _first(S, k) === nothing, S.keys)
+  return isempty(_selected(S))
 end
 
-Base.isempty(S::GroupLibrarySelection) = all(k -> _first(S, k) === nothing, S.keys)
-
 function Base.first(S::GroupLibrarySelection)
-  for k in S.keys
-    G = _first(S, k)
-    G === nothing || return G
+  if isempty(S.checked)
+    for k in S.keys
+      G = _first(S, k)
+      G === nothing || return G
+    end
+  else
+    next = iterate(_selected(S))
+    next === nothing || return next[1][2]
   end
   throw(ArgumentError("collection must be non-empty"))
 end
 
-_show_filter(io::IO, f) = print(io, f)
-_show_filter(io::IO, f::ComposedFunction{typeof(!)}) = print(io, "!", f.inner)
-
-function _show_filter(io::IO, f::Pair)
-  _show_filter(io, f[1])
-  print(io, " => ", f[2])
+function _show_filter(io::IO, (f, c)::Pair)
+  c === true && return print(io, f)
+  c === false && return print(io, "!", f)
+  print(io, f, " => ")
+  _show_condition(io, c)
 end
+
+_show_condition(io::IO, c) = print(io, c)
+_show_condition(io::IO, c::Base.Fix2) = print(io, c.f, "(", repr(c.x), ")")
 
 function Base.show(io::IO, S::GroupLibrarySelection)
   lib = S.library
   print(io, "Selection of ", _name(lib), ": ", _primary_key(lib), " => ")
   print(io, length(S.keys) == 1 ? S.keys[1] : S.keys)
-  for f in S.rest
+  for f in (S.rest..., S.checked...)
     print(io, ", ")
     _show_filter(io, f)
   end
