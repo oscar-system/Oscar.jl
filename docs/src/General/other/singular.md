@@ -86,7 +86,7 @@ so that we can add a proper OSCAR interface for it.
   `R, (x, y) = polynomial_ring(GF(32003), [:x, :y])`.
   For a parameter, use `K, a = rational_function_field(QQ, :a)`
   and then `polynomial_ring(K, [:x, :y])`.
-  Similarly, `qring q = std(I);` is `Q, _ = quo(R, I)`,
+  Similarly, `qring Q = std(I);` is `Q = quo(R, I)[1]`,
   see [Many constructors return more than one object](@ref).
 
 - **Standard bases are computed on demand.**
@@ -96,13 +96,15 @@ so that we can add a proper OSCAR interface for it.
   a Gröbner basis is computed when needed and cached in the ideal.
   `groebner_basis(I)` returns the Gröbner basis explicitly.
 
-- **The monomial ordering is not fixed by the ring.**
-  OSCAR's multivariate polynomial rings use the ordering `dp`
-  (degree reverse lexicographic) by default.
-  Other orderings are passed to `groebner_basis` as a keyword argument,
-  for example `groebner_basis(I; ordering = lex(R))` for `lp`.
-  Standard bases w.r.t. local orderings such as `ds` are computed with
-  `standard_basis(I; ordering = negdegrevlex(R))`.
+- **The monomial ordering for computing Groebner bases
+  is not fixed by the choice of ring.**
+  By default, OSCAR uses the degree reverse lexicographic ordering
+  (`dp` in Singular) except if the given ring is ZZ-graded with
+  positive weights. Then, the respective weighted ordering is used
+  (`wp` in Singular). Other orderings are passed to `groebner_basis`
+  as a keyword argument,  for example `groebner_basis(I; ordering =
+  lex(R))` for `lp`. Standard bases w.r.t. local orderings such as `ds`
+  are computed with `standard_basis(I; ordering = negdegrevlex(R))`.
   The option `option(redSB);` corresponds to the keyword argument
   `complete_reduction = true`.
 
@@ -115,9 +117,11 @@ so that we can add a proper OSCAR interface for it.
 
 - **Graded rings are explicit.**
   Functions that need a grading, such as `hilbert_series` and
-  `betti_table`, work on quotients of graded polynomial rings.
-  `grade(R)` returns the standard graded version of `R` together with
-  its variables.
+  `betti_table`, work on (quotients of) graded polynomial rings.
+  Given a yet ungraded multivariate polynomial ring `R`, `grade(R)`
+  returns the standard graded version of `R` together with
+  its variables. For other gradings, enter elements of a finitely
+  generated abelian group (`grading_group`) as weights for the variables.
 
 ## Common Singular commands and their OSCAR counterparts
 
@@ -151,7 +155,7 @@ so that we can add a proper OSCAR interface for it.
 | `ideal I = f, g;` | `I = ideal(R, [f, g])` |
 | `size(I)`, `I[1]` | `ngens(I)`, `I[1]` |
 | `I + J`, `I * J`, `I^2` | `I + J`, `I * J`, `I^2` |
-| `std(I)`, `groebner(I)`, `slimgb(I)` | `groebner_basis(I)` |
+| `std(I)`, `groebner(I)` | `standard_basis(I)`, `groebner_basis(I)` |
 | `option(redSB); std(I);` | `groebner_basis(I; complete_reduction = true)` |
 | `ring r = 0, (x, y), lp; std(I);` | `groebner_basis(I; ordering = lex(R))` |
 | `ring r = 0, (x, y), ds; std(I);` | `standard_basis(I; ordering = negdegrevlex(R))` |
@@ -163,9 +167,9 @@ so that we can add a proper OSCAR interface for it.
 | `division(f, I)` | `divrem(f, gens(I))` |
 | `lift(I, f)` | `coordinates(f, I)` |
 | `radical(I)` | `radical(I)` |
-| `primdecGTZ(I)`, `primdecSY(I)` | `primary_decomposition(I)` |
+| `primdecGTZ(I)`  | `primary_decomposition(I)` |
 | `minAssGTZ(I)` | `minimal_primes(I)` |
-| `eliminate(I, x)` | `eliminate(I, [x])` |
+| `eliminate(I, x*y)` | `eliminate(I, [x, y])` |
 | `intersect(I, J)`, `quotient(I, J)` | `intersect(I, J)`, `quotient(I, J)` |
 | `sat(I, J)` | `saturation(I, J)`, `saturation_with_index(I, J)` |
 | `qring Q = std(I);` | `Q, _ = quo(R, I)` |
@@ -181,7 +185,7 @@ so that we can add a proper OSCAR interface for it.
 | `nrows(m)`, `ncols(m)`, `m[i, j]` | `nrows(m)`, `ncols(m)`, `m[i, j]` |
 | `freemodule(n)` | `F = free_module(R, n)` |
 | `module M = [x, y], [y, x];` | `M, _ = sub(F, [F([x, y]), F([y, x])])` |
-| `std(M)` | `groebner_basis(M)` |
+| `std(M)`, `groebner(M)` | `standard_basis(M)`, `groebner_basis(M)` |
 | `syz(I)` | `syzygy_generators(gens(I))` |
-| `res(I, 0)`, `mres(I, 0)` | `free_resolution(I)` |
-| `betti(res(I, 0))` | `betti_table(free_resolution(quo(grade(R)[1], I)[1]))` |
+| `resolution F =sres(I, 0)` | `F = free_resolution(quo(base_ring(I), I)[1]) `
+| `betti(F)` | `minimal_betti_table(F)` |
