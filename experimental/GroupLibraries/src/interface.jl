@@ -8,7 +8,8 @@
 #    iterate(S), length(S), keys(S)  groups, their number, their ids
 #
 #  A selection is evaluated one value of the primary key (order, degree, ...)
-#  at a time. A library implements the functions listed under "Protocol".
+#  at a time. A library implements the functions described in
+#  `docs/src/implementing.md`.
 #
 ################################################################################
 
@@ -67,20 +68,6 @@ end
 #  Protocol
 #
 ################################################################################
-
-# Required:
-#   _name(L)::String           used for printing
-#   _primary_key(L)            the function whose value is the primary key
-#   _key_type(L)               type of the two entries of an identifier
-#   _filter_attrs(L)           the filters the library evaluates, or `nothing`
-#   _number(L, k)              number of groups with primary key `k`
-#   getindex, identify, has_groups, has_number_of_groups, has_identification
-#
-# Optional, for a selection `S` and a value `k` of the primary key:
-#   _pairs(S, k)               lazy iterator of `(id, group)`
-#   _ids(S, k)                 lazy iterator of ids
-#   _count(S, k)               number of groups
-#   _first(S, k)               first group, or `nothing`
 
 _is_primary_key(L::GroupLibrary, f) = f === _primary_key(L)
 
