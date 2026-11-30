@@ -1605,6 +1605,7 @@ export reduce
 export reduce_fraction
 export reduce_with_quotients
 export reduce_with_quotients_and_unit
+export reduced_broken_circuit_complex
 export reduced_characteristic_polynomial
 export reduced_expressions
 export reduced_groebner_basis

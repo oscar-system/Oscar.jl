@@ -1352,7 +1352,7 @@ end
         
 
 @doc raw"""
-    broken_circuit_complex(M::Matroid, ord::GroundsetType=matroid_groundset(M))
+    broken_circuit_complex(M::Matroid, ord::AbstractVector=matroid_groundset(M))
 
 Return the broken circuit complex of the matroid `M` with respect to the
 total order of the ground set given by `ord`, which lists all elements of the ground set
@@ -1361,8 +1361,12 @@ A *broken circuit* is a circuit with its maximal element (with respect to `ord`)
 The broken circuit complex is the simplicial complex consisting of all subsets of the
 ground set that contain no broken circuit. The matroid `M` must be loopless.
 
-The vertices of the returned complex are labeled $1, \ldots, n$ following the order of
-`matroid_groundset(M)`.
+The vertices of the returned complex are the elements of the ground set that are not
+themselves broken circuits, numbered $1, 2, \ldots$ following the order of
+`matroid_groundset(M)`. For a simple matroid these are all elements of the ground set.
+
+The broken circuit complex is a cone with apex the maximal element of `ord`,
+see [`reduced_broken_circuit_complex`](@ref).
 
 # Examples
 ```jldoctest; filter = Main.Oscar.doctestfilter_hash_changes_in_1_13()
@@ -1383,13 +1387,43 @@ julia> facets(broken_circuit_complex(M, [3, 2, 1]))
  Set([3, 1])
 ```
 """
-function broken_circuit_complex(M::Matroid, ord::GroundsetType=matroid_groundset(M))
+broken_circuit_complex(M::Matroid, ord::AbstractVector=matroid_groundset(M)) =
+  simplicial_complex(_nbc_bases(M, ord))
+
+@doc raw"""
+    reduced_broken_circuit_complex(M::Matroid, ord::AbstractVector=matroid_groundset(M))
+
+Return the reduced broken circuit complex of the matroid `M` with respect to the
+total order of the ground set given by `ord`, see [`broken_circuit_complex`](@ref).
+This is the broken circuit complex with its cone apex, the maximal element of `ord`,
+removed. Its vertices are numbered as for `broken_circuit_complex`, skipping the apex.
+
+# Examples
+```jldoctest; filter = Main.Oscar.doctestfilter_hash_changes_in_1_13()
+julia> M = uniform_matroid(2, 3)
+Matroid of rank 2 on 3 elements
+
+julia> K = reduced_broken_circuit_complex(M)
+Abstract simplicial complex of dimension 0 on 2 vertices
+
+julia> facets(K)
+2-element Vector{Set{Int64}}:
+ Set([1])
+ Set([2])
+```
+"""
+function reduced_broken_circuit_complex(M::Matroid, ord::AbstractVector=matroid_groundset(M))
+  apex = M.gs2num[last(ord)]
+  return simplicial_complex([setdiff(B, apex) for B in _nbc_bases(M, ord)])
+end
+
+# bases of M containing no broken circuit w.r.t. ord, as vectors of ground set indices
+function _nbc_bases(M::Matroid, ord::AbstractVector)
   @req length(ord) == length(M) && issetequal(ord, M.groundset) "ord must be a total order of the ground set"
   @req is_loopless(M) "the matroid must be loopless"
   # computed here rather than via Polymake.topaz.broken_circuit_complex, which
   # mishandles circuits not containing the first element for some orders
   pos = Dict(M.gs2num[e] => i for (i, e) in enumerate(ord))
   bcs = [setdiff(C, argmax(e -> pos[e], C)) for C in (_gs_to_indices(C, M.gs2num) for C in circuits(M))]
-  F = [B for B in (_gs_to_indices(B, M.gs2num) for B in bases(M)) if !any(bc -> issubset(bc, B), bcs)]
-  return simplicial_complex(F)
+  return [B for B in (_gs_to_indices(B, M.gs2num) for B in bases(M)) if !any(bc -> issubset(bc, B), bcs)]
 end

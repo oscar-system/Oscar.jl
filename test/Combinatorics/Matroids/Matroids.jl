@@ -512,5 +512,12 @@
         @test Set(facets(broken_circuit_complex(N, ["c", "b", "a"]))) == Set([Set([1, 2]), Set([1, 3])])
         @test_throws ArgumentError broken_circuit_complex(N, ["a", "b"])
         @test_throws ArgumentError broken_circuit_complex(matroid_from_bases([[1]], 2))
+
+        # reduced complex: apex removed, f-vector gives the reduced characteristic polynomial
+        M = fano_matroid()
+        @test f_vector(reduced_broken_circuit_complex(M)) == [6, 8]
+        @test f_vector(reduced_broken_circuit_complex(M, reverse(matroid_groundset(M)))) == [6, 8]
+        @test Set(facets(reduced_broken_circuit_complex(N, ["c", "b", "a"]))) == Set([Set([1]), Set([2])])
+        @test dim(reduced_broken_circuit_complex(uniform_matroid(1, 3))) == -1
     end
 end
