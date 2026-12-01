@@ -34,7 +34,7 @@ mutable struct BinVec{CT}
     if is_one(coeff)
       return new{CT}(parent, [pos], [mon])
     elseif coeff == -1
-      return new{CT}(parent, [pos], [xor(mon, ~UInt(1))])
+      return new{CT}(parent, [pos], [xor(mon, UInt(1))])
     end
     return new{CT}(parent, [pos], [mon], Dict{UInt, CT}(pos=>coeff))
   end

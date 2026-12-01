@@ -40,8 +40,8 @@ end
 function BinVec(v::FreeModElem{T}) where {CT, T<:MPolyRingElem{CT}}
   kk = coefficient_ring(base_ring(parent(v)))
   res = BinVec(kk)
-  sizehint!(res.pos, length(coordinates(v)))
-  sizehint!(res.exponents, length(coordinates(v)))
+  res.pos = sizehint!(UInt[], length(coordinates(v)))
+  res.exponents = sizehint!(UInt[], length(coordinates(v)))
   for (i, c) in coordinates(v)
     e = _encode_binary_vector(only(AbstractAlgebra.exponent_vectors(c))) << 1
     cc = only(AbstractAlgebra.coefficients(c))
@@ -74,7 +74,7 @@ end
 # Constructor from squarefree monomials
 function BinVec(mon::MPolyRingElem{CT}) where {CT}
   return BinVec(coefficient_ring(parent(mon)), UInt(1), 
-                _encode_binary_vector(only(AbstractAlgebra.exponent_vectors(mon))), 
+                _encode_binary_vector(only(AbstractAlgebra.exponent_vectors(mon))) << 1, 
                 only(AbstractAlgebra.coefficients(mon))
                )
 end
@@ -154,11 +154,11 @@ function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, ::Nothing) where {CT}
   result = BinVec(coeff_parent(a))
   result.pos = sizehint!(UInt[], length(a)+length(b))
   result.exponents = sizehint!(UInt[], length(a)+length(b))
-  i = nothing
-  j = nothing
+  i = 1
+  j = 1
   while !(i>length(a) || j>length(b))
-    (p, mi, ci), _ = iterate(a, i)
-    (q, mj, cj), _ = iterate(b, j)
+    (p, mi, ci), _ = iterate(a, i - 1)
+    (q, mj, cj), _ = iterate(b, j - 1)
     if p < q
       push!(result.pos, p)
       push!(result.exponents, mi)
@@ -256,6 +256,113 @@ function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, ::Nothing) where {CT}
 end
 
 function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, c::CT) where {CT}
+  isone(c) && return addmul!(a, b, ex, nothing)
+  c == -1 && return addmul!(a, b, xor(ex, UInt(1)), nothing)
+
+  result = BinVec(coeff_parent(a))
+  result.pos = sizehint!(UInt[], length(a)+length(b))
+  result.exponents = sizehint!(UInt[], length(a)+length(b))
+  i = 1
+  j = 1
+  while !(i>length(a) || j>length(b))
+    (p, mi, ci), _ = iterate(a, i - 1)
+    (q, mj, cj), _ = iterate(b, j - 1)
+    if p < q
+      push!(result.pos, p)
+      push!(result.exponents, mi)
+      if !isnothing(ci)
+        if !isdefined(result, :coeffs)
+          result.coeffs = Dict{UInt, CT}()
+        end
+        result.coeffs[p] = ci
+      end
+      i += 1
+      continue
+    elseif q < p
+      @assert mj & ex < 2 "multiplication leads to square"
+      mm = xor(mj, ex)
+      # xor takes care of the sign too, except for the case of +1 and +1
+      if is_zero(mj%2) && is_zero(ex%2)
+        mm &= ~UInt(1)
+      end
+      push!(result.pos, q)
+      push!(result.exponents, mm)
+      ccj = _mul(c, cj)
+      if !isnothing(ccj)
+        if !isdefined(result, :coeffs)
+          result.coeffs = Dict{UInt, CT}()
+        end
+        result.coeffs[q] = ccj
+      end
+      j += 1
+      continue
+    end
+    # p == q
+    @assert mj & ex < 2 "multiplication leads to square"
+    mj_ex = xor(mj, ex) 
+    ccj = _mul(c, cj)
+    if is_zero(mj%2) && is_zero(ex%2)
+      mj_ex &= ~UInt(1)
+    end
+    tst = xor(mi, mj_ex)
+    @assert tst < 2 "more than one monomial is not allowed per component"
+    # opposite signs with trivial coefficients cancel:
+    if isnothing(ci) && isnothing(ccj) && is_one((mi%2 + mj_ex%2)%2)
+      i += 1
+      j += 1
+      continue
+    end
+    new_coeff = __linear_combination(Val{mi%2}, ci, Val{mj_ex%2}, cj, c)
+    if is_zero(new_coeff)
+      # do nothing
+    elseif is_one(new_coeff)
+      push!(result.pos, q)
+      push!(result.exponents, mi & ~UInt(1))
+    elseif new_coeff == -1
+      push!(result.pos, q)
+      push!(result.exponents, (mi & ~UInt(1)) + UInt(1))
+    else
+      push!(result.pos, q)
+      push!(result.exponents, mi & ~UInt(1))
+      if !isdefined(result, :coeffs)
+        result.coeffs = Dict{UInt, CT}()
+      end
+      result.coeffs[q] = coeff_parent(a)(new_coeff)
+    end
+    i += 1
+    j += 1
+  end
+  if i <= length(a)
+    append!(result.pos, a.pos[i:end])
+    append!(result.exponents, a.exponents[i:end])
+    if isdefined(a, :coeffs)
+      for q in a.pos[i:end]
+        cc = get(a.coeffs, q, nothing)
+        isnothing(cc) && continue
+        if !isdefined(result, :coeffs)
+          result.coeffs = Dict{UInt, CT}()
+        end
+        result.coeffs[q] = cc
+      end
+    end
+  end
+  if j <= length(b)
+    append!(result.pos, b.pos[j:end])
+    exps = b.exponents[j:end]
+    exps = UInt[xor(e, ex) & ~UInt(1) + (e%2 + ex%2)%2 for e in exps]
+    append!(result.exponents, exps)
+    if isdefined(b, :coeffs)
+      for q in b.pos[i:end]
+        cc = _mul(get(b.coeffs, q, nothing), c)
+        isnothing(cc) && continue
+        if !isdefined(result, :coeffs)
+          result.coeffs = Dict{UInt, CT}()
+        end
+        result.coeffs[q] = cc
+      end
+    end
+  end
+  return result
   result = BinVec(coeff_parent(a))
   sizehint!(result.entries, length(a)+length(b))
   i = 1
@@ -358,8 +465,8 @@ _mul(::Nothing, c) = c
 _mul(a, b) = a*b
 
 function Base.:(==)(a::BinVec, b::BinVec)
-  length(a.entries) != length(b.entries) && return false
-  for (aa, bb) in zip(a.entries, b.entries)
+  length(a) != length(b) && return false
+  for (aa, bb) in zip(a, b)
     p, m, c = aa
     q, n, d = bb
     p == q || return false
@@ -388,7 +495,7 @@ _cmp_coeff(::Type{Val{UInt(1)}}, ::Nothing, ::Type{Val{UInt(1)}}, ::Nothing) = t
 
 
 function hash(a::BinVec, u::UInt)
-  for (p, q, c) in a.entries
+  for (p, q, c) in a
     u = hash(_hash_helper(p, q, c), u)
   end
   return u
@@ -402,9 +509,9 @@ _hash_helper(p::UInt, e::UInt, c) = (p, ~UInt(1) & e, (-1)^(e%2)*c)
 # Usual multiplication uses coercion. Only unsigned integers are treated as 
 # signed exponent vectors. 
 function _mul!(e::UInt, a::BinVec)
-  for (k, (p, mon, c)) in enumerate(a.entries)
+  for (k, (p, mon, c)) in enumerate(a)
     @assert is_zero((mon & e) >> 1) "result of multiplication would have a square"
-    a.entries[k] = (p, (xor(mon, e) & ~UInt(1)) + (mon%2 + e%2)%2, c)
+    a.exponents[k] = (xor(mon, e) & ~UInt(1)) + (mon%2 + e%2)%2
   end
   return a
 end
@@ -422,18 +529,29 @@ function _mul!(c::FieldElem, a::BinVec)
   @assert parent(c) === coeff_parent(a) "wrong parent"
   is_one(c) && return a
   c == -1 && return _mul!(UInt(1), a)
-  for (k, (p, e, d)) in enumerate(a.entries)
+  for (k, (p, e, d)) in enumerate(a)
     nc = _mul(c, d)
     if isnothing(nc)
       isnothing(d) && continue # nothing left to do
-      a.entries[k] = (p, e, nothing)
+      if isdefined(a, :coeffs)
+        delete!(a.coeffs, p)
+      end
     elseif is_one(nc)
       isnothing(d) && continue # nothing left to do
-      a.entries[k] = (p, e, nothing)
+      if isdefined(a, :coeffs)
+        delete!(a.coeffs, p)
+      end
     elseif nc == -1
-      a.entries[k] = (p, xor(e, ~UInt(1)), nothing)
+      a.exponents[k] = xor(e, ~UInt(1))
+      if isdefined(a, :coeffs)
+        delete!(a.coeffs, p)
+      end
     end
-    a.entries[k] = (p, e, nc)
+    a.exponents[k] = e
+    if !isdefined(a, :coeffs)
+      a.coeffs = Dict{UInt, typeof(c)}()
+    end
+    a.coeffs[p] = nc
   end
   return a
 end
@@ -450,8 +568,8 @@ function -(a::BinVec)
   return _mul!(UInt(1), _copy(a))
 end
 
-lead(a::BinVec) = first(a.entries)
-is_zero(a::BinVec) = is_empty(a.entries)
+lead(a::BinVec) = first(iterate(a, nothing))
+is_zero(a::BinVec) = !isdefined(a, :pos) || is_empty(a.pos)
 
 # Some useful functionality which implicitly treats a UInt as a
 # monomial in our sense. 
@@ -533,7 +651,7 @@ function reduce_with_report!(a::BinVec, b::BinVec)
   # find the index in `a` which has `p`
   down = 1
   up = length(a)
-  q, _, _ = last(a.entries)
+  q, _, _ = last(a)
   q < p && return false, a # p is out of bounds for `a`, no cancellation possible
   if p == q # we hit the spot directly
     down = up
@@ -1439,5 +1557,25 @@ end
 function length(a::BinVec)
   !isdefined(a, :pos) && return 0
   return length(a.pos)
+end
+
+function Base.first(a::BinVec)
+  return first(iterate(a, nothing))
+end
+
+function Base.last(a::BinVec)
+  if !isdefined(a, :pos) || is_empty(a.pos)
+    return nothing
+  end
+  !isdefined(a, :coeffs) && return last(a.pos), last(a.exponents), nothing
+  p = last(a.pos)
+  return p, last(a.exponents), get(a.coeffs, p, nothing)
+end
+
+function Base.only(a::BinVec)
+  !isdefined(a, :pos) && error("element does not have one single entry")
+  p = only(a.pos)
+  !isdefined(a, :coeffs) && return p, only(a.exponents), nothing
+  return p, only(a.exponents), get(a.coeffs, p, nothing)
 end
 
