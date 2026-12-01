@@ -86,7 +86,15 @@ function _pd_zero_decomp(S::MPolyRing, gs::Vector; primary::Bool)
   Sg = singular_generators(ideal(S, gs), lex(S))
   Sg.isGB = true
   SR = base_ring(Sg)
-  res = Singular.LibPrimdec.zero_decomp(Sg, Singular.Ideal(SR, SR(0)), 0)
+  # `zero_decomp` needs reduced standard bases, as in `decomp` of `primdec.lib`;
+  # without them it loses components, for instance 36 of the 156 points of
+  # `cyclic-6` over a finite field, and takes much longer
+  old = Singular.libSingular.set_option("OPT_REDSB", true)
+  res = try
+    Singular.LibPrimdec.zero_decomp(Sg, Singular.Ideal(SR, SR(0)), 0)
+  finally
+    Singular.libSingular.set_option("OPT_REDSB", old)
+  end
   back(sid) = filter(!is_zero, collect(IdealGens(S, sid)))
   return map(1:(length(res) ÷ 2)) do k
     # `zero_decomp` does not return reduced bases, which can be much larger
@@ -213,9 +221,10 @@ end
 _pd_lex_leads(gs, o) = Vector{Int}[exponent_vector(leading_monomial(g; ordering=o), 1) for g in gs]
 
 # Whether the components `(Q, P)` of the zero-dimensional ideal `I` have the vector
-# space dimensions of `I` in total, which they have if no component is missing:
-# `zero_decomp` can lose components (for `cyclic-6` over a finite field it returns
-# 120 of the 156 points) and then the matrix based decomposition is used instead.
+# space dimensions of `I` in total, which they have if no component is missing.
+# `zero_decomp` loses components when it is not called with reduced standard bases
+# (see `_pd_zero_decomp`); if a component is missing, the matrix based
+# decomposition is used instead.
 function _pd_zero_components_complete(I::MPolyIdeal, comps)
   o = lex(base_ring(I))
   count(J) = _pd_standard_count(_pd_lex_leads(groebner_basis(J; ordering=o), o))

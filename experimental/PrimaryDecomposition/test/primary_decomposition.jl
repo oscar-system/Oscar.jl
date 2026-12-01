@@ -100,9 +100,9 @@ using Oscar
   @test Oscar._pd_saturate_leads(L + ideal(R, new), U) == S
   @test Oscar._pd_contract(E, gens(Jr)) == S
 
-  # the primes of the lex decomposition are radicals of the components, and a
-  # decomposition that loses components is detected: the intersection of powers of
-  # four linear primes has these four minimal primes, and cyclic-6 has 156 solutions
+  # the primes of the lex decomposition are radicals of the components, and no
+  # component is lost: the intersection of powers of four linear primes has these
+  # four minimal primes, and cyclic-6 has 156 solutions
   R, x = polynomial_ring(GF(32003), 6, :x)
   Ps = [ideal(R, [x[1], x[2]]), ideal(R, [x[3] - x[1], x[4] + x[2]]),
         ideal(R, [x[5] - x[1] - x[3], x[6] - x[2]]), ideal(R, [x[1] + x[2] + x[3], x[4] - x[5], x[6]])]
