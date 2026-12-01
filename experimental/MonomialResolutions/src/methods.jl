@@ -20,8 +20,8 @@ end
   
 function BinVec(parent::Field, list::Vector{<:Tuple}; sort::Bool=true)
   result = BinVec(parent)
-  sizehint!(result.pos, length(list))
-  sizehint!(result.exponents, length(list))
+  result.pos = sizehint!(UInt[], length(list))
+  result.exponents = sizehint!(UInt[], length(list))
   if sort
     list = sort!(list; by=first)
   end
@@ -157,8 +157,8 @@ function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, ::Nothing) where {CT}
   i = 1
   j = 1
   while !(i>length(a) || j>length(b))
-    (p, mi, ci), _ = iterate(a, i - 1)
-    (q, mj, cj), _ = iterate(b, j - 1)
+    p, mi, ci = a[i]
+    q, mj, cj = b[j] 
     if p < q
       push!(result.pos, p)
       push!(result.exponents, mi)
@@ -222,36 +222,72 @@ function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, ::Nothing) where {CT}
     i += 1
     j += 1
   end
-  if i <= length(a)
-    append!(result.pos, a.pos[i:end])
-    append!(result.exponents, a.exponents[i:end])
+  # One of the two elements is exhausted. Carry over the rest.
+  for ii in i:length(a)
+    p = a.pos[ii]
+    push!(result.pos, p)
+    push!(result.exponents, a.exponents[ii])
     if isdefined(a, :coeffs)
-      for q in a.pos[i:end]
-        cc = get(a.coeffs, q, nothing)
-        isnothing(cc) && continue
-        if !isdefined(result, :coeffs)
-          result.coeffs = Dict{UInt, CT}()
-        end
-        result.coeffs[q] = cc
+      cc = get(a.coeffs, p, nothing)
+      isnothing(cc) && continue
+      if !isdefined(result, :coeffs)
+        result.coeffs = Dict{UInt, CT}()
       end
+      result.coeffs[p] = cc
     end
   end
-  if j <= length(b)
-    append!(result.pos, b.pos[j:end])
-    exps = b.exponents[j:end]
-    exps = UInt[xor(e, ex) & ~UInt(1) + (e%2 + ex%2)%2 for e in exps]
-    append!(result.exponents, exps)
+# if i <= length(a)
+#   append!(result.pos, a.pos[i:end])
+#   append!(result.exponents, a.exponents[i:end])
+#   if isdefined(a, :coeffs)
+#     for q in a.pos[i:end]
+#       cc = get(a.coeffs, q, nothing)
+#       isnothing(cc) && continue
+#       if !isdefined(result, :coeffs)
+#         result.coeffs = Dict{UInt, CT}()
+#       end
+#       result.coeffs[q] = cc
+#     end
+#   end
+# end
+  for jj in j:length(b)
+    p = b.pos[jj]
+    push!(result.pos, p)
+    e = b.exponents[jj]
+    push!(result.exponents, xor(e, ex) & ~UInt(1) + (e%2 + ex%2)%2)
     if isdefined(b, :coeffs)
-      for q in b.pos[i:end]
-        cc = get(b.coeffs, q, nothing)
-        isnothing(cc) && continue
-        if !isdefined(result, :coeffs)
-          result.coeffs = Dict{UInt, CT}()
-        end
-        result.coeffs[q] = cc
+      cc = get(b.coeffs, p, nothing)
+      isnothing(cc) && continue
+      if !isdefined(result, :coeffs)
+        result.coeffs = Dict{UInt, CT}()
       end
+      result.coeffs[p] = cc
     end
   end
+
+ # if j <= length(b)
+##   @show "into appendix"
+##   @show result
+##   @show Int.(b.pos[j:end])
+##   @show [digits(a; base=2) for a in b.exponents[j:end]]
+##   if isdefined(b, :coeffs)
+##     @show [Int(p)=>b.coeffs[p] for p in b.pos[j:end] if haskey(b.coeffs, p)]
+##   end
+ #   append!(result.pos, b.pos[j:end])
+ #   exps = b.exponents[j:end]
+ #   exps = UInt[xor(e, ex) & ~UInt(1) + (e%2 + ex%2)%2 for e in exps]
+ #   append!(result.exponents, exps)
+ #   if isdefined(b, :coeffs)
+ #     for q in b.pos[j:end]
+ #       cc = get(b.coeffs, q, nothing)
+ #       isnothing(cc) && continue
+ #       if !isdefined(result, :coeffs)
+ #         result.coeffs = Dict{UInt, CT}()
+ #       end
+ #       result.coeffs[q] = cc
+ #     end
+ #   end
+ # end
   return result
 end
 
@@ -265,8 +301,8 @@ function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, c::CT) where {CT}
   i = 1
   j = 1
   while !(i>length(a) || j>length(b))
-    (p, mi, ci), _ = iterate(a, i - 1)
-    (q, mj, cj), _ = iterate(b, j - 1)
+    p, mi, ci = a[i]
+    q, mj, cj = b[j]
     if p < q
       push!(result.pos, p)
       push!(result.exponents, mi)
@@ -363,65 +399,6 @@ function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, c::CT) where {CT}
     end
   end
   return result
-  result = BinVec(coeff_parent(a))
-  sizehint!(result.entries, length(a)+length(b))
-  i = 1
-  j = 1
-  while !(i>length(a) || j>length(b))
-    p, mi, ci = a.entries[i]
-    q, mj, cj = b.entries[j]
-    if p < q
-      push!(result.entries, (p, mi, ci))
-      i += 1
-      continue
-    elseif q < p
-      @assert mj & ex < 2 "multiplication leads to square"
-      if isnothing(c) || is_one(c)
-        push!(result.entries, (q, (xor(mj, ex) & ~UInt(1)) + (mj + ex)%2, cj))
-      elseif c == -1
-        push!(result.entries, (q, (xor(mj, ex) & ~UInt(1)) + (mj + ex + UInt(1))%2, cj))
-      else
-        push!(result.entries, (q, (xor(mj, ex) & ~UInt(1)) + (mj + ex)%2, _mul(c, cj)))
-      end
-      j += 1
-      continue
-    end
-    # p == q
-    @assert mj & ex < 2 "multiplication leads to square"
-    mj_ex = (xor(mj, ex) & ~UInt(1)) + (mj + ex)%2
-    tst = xor(mi, mj_ex)
-    @assert tst < 2 "more than one monomial is not allowed per component"
-    new_coeff = __linear_combination(Val{mi%2}, ci, Val{mj_ex%2}, cj, c)
-    if is_zero(new_coeff)
-      # do nothing
-    elseif is_one(new_coeff)
-      push!(result.entries, (q, mi & ~UInt(1), nothing))
-    elseif new_coeff == -1
-      push!(result.entries, (q, (mi & ~UInt(1)) + UInt(1), nothing))
-    else
-      push!(result.entries, (q, mi & ~UInt(1), coeff_parent(a)(new_coeff)))
-    end
-    i += 1
-    j += 1
-  end
-  while i <= length(a)
-    push!(result.entries, a.entries[i])
-    i += 1
-  end
-  while j <= length(b)
-    p, e, cc = b.entries[j]
-    @assert e & ex < 2 "multiplication leads to square"
-    e_ex = (xor(e, ex) & ~UInt(1)) + (e + ex)%2
-    if isnothing(c) || is_one(c)
-      push!(result.entries, (p, e_ex, cc))
-    elseif c == -1
-      push!(result.entries, (p, e_ex & ~UInt(1) + (e_ex + UInt(1))%2, cc))
-    else
-      push!(result.entries, (p, e_ex, _mul(cc, c)))
-    end
-    j += 1
-  end
-  return result
 end
 
 # A lookup table for computing the linear combination for same exponent vector case in addmul!
@@ -509,7 +486,8 @@ _hash_helper(p::UInt, e::UInt, c) = (p, ~UInt(1) & e, (-1)^(e%2)*c)
 # Usual multiplication uses coercion. Only unsigned integers are treated as 
 # signed exponent vectors. 
 function _mul!(e::UInt, a::BinVec)
-  for (k, (p, mon, c)) in enumerate(a)
+  is_zero(a) && return a
+  for (k, mon) in enumerate(a.exponents)
     @assert is_zero((mon & e) >> 1) "result of multiplication would have a square"
     a.exponents[k] = (xor(mon, e) & ~UInt(1)) + (mon%2 + e%2)%2
   end
@@ -568,7 +546,12 @@ function -(a::BinVec)
   return _mul!(UInt(1), _copy(a))
 end
 
-lead(a::BinVec) = first(iterate(a, nothing))
+function lead(a::BinVec)
+  !isdefined(a, :coeffs) && return first(a.pos), first(a.exponents), nothing
+  p = first(a.pos)
+  return p, first(a.exponents), get(a.coeffs, p, nothing)
+end
+
 is_zero(a::BinVec) = !isdefined(a, :pos) || is_empty(a.pos)
 
 # Some useful functionality which implicitly treats a UInt as a
@@ -656,14 +639,14 @@ function reduce_with_report!(a::BinVec, b::BinVec)
   if p == q # we hit the spot directly
     down = up
   end
-  q, _, _ = first(a.entries)
+  q, _, _ = first(a)
   q > p && return false, a # again: out of bounds
   if p == q 
     up = down
   end
   while up != down
     middle = down + div(up - down, 2) + 1
-    q, _, _ = a.entries[middle]
+    q, _, _ = a[middle]
     if q == p
       up = down = middle
     elseif q < p
@@ -672,7 +655,7 @@ function reduce_with_report!(a::BinVec, b::BinVec)
       up = middle - 1
     end
   end
-  q, e, ca = a.entries[up]
+  q, e, ca = a[up]
   q != p && return false, a # no overlap and hence no cancellation
   #@show "reducing component $p"
   #@show digits(e; base=2)
@@ -695,19 +678,19 @@ function reduce!(a::BinVec, b::BinVec)
   # find the index in `a` which has `p`
   down = 1
   up = length(a)
-  q, _, _ = last(a.entries)
+  q, _, _ = last(a)
   q < p && return a # p is out of bounds for `a`, no cancellation possible
   if p == q # we hit the spot directly
     down = up
   end
-  q, _, _ = first(a.entries)
+  q, _, _ = first(a)
   q > p && return a # again: out of bounds
   if p == q 
     up = down
   end
   while up != down
     middle = down + div(up - down, 2) + 1
-    q, _, _ = a.entries[middle]
+    q, _, _ = a[middle]
     if q == p
       up = down = middle
     elseif q < p
@@ -716,7 +699,7 @@ function reduce!(a::BinVec, b::BinVec)
       up = middle - 1
     end
   end
-  q, e, ca = a.entries[up]
+  q, e, ca = a[up]
   q != p && return a # no overlap and hence no cancellation
   #@show "reducing component $p"
   #@show digits(e; base=2)
@@ -768,15 +751,14 @@ end
 function pull_factors!(v::BinVec{CT}) where {CT}
   #@show "before: $v"
   ee = ~UInt(0)
-  for (_, e, _) in v.entries
+  for (_, e, _) in v
     ee &= e
   end
   ee < 2 && return v
   ee = ~ee & ~UInt(1) + UInt(1)
-  for (k, (i, e, c)) in enumerate(v.entries)
-    v.entries[k] = (i, e & ee, c)
+  for (k, e) in enumerate(v.exponents)
+    v.exponents[k] = e & ee
   end
-  #@show "after: $v"
   return v
 end
 
@@ -849,7 +831,14 @@ function _syzygies(gens::Vector{BinVec{CT}}) where {CT}
         c = xor(c, UInt(1)) # change sign of c
         red_coeff = _div(cc, d)
         rem = addmul!(rem, w, c, red_coeff)
-        push!(new_syz.entries, (UInt(k), c, red_coeff))
+        push!(new_syz.pos, UInt(k))
+        push!(new_syz.exponents, c)
+        if !isnothing(red_coeff)
+          if !isdefined(new_syz, :coeffs)
+            new_syz.coeffs = Dict{UInt, CT}()
+          end
+          new_syz.coeffs[UInt(k)] = red_coeff
+        end
       end
       @assert is_zero(rem) "remainder is not zero"
       push!(result, new_syz)
@@ -871,8 +860,8 @@ function (F::FreeMod)(a::BinVec)
   R = base_ring(F)
   kk = coefficient_ring(R)
   n = ngens(R)
-  entries = sizehint!(Tuple{Int, elem_type(R)}[], length(a.entries))
-  for (i, e, c) in a.entries
+  entries = sizehint!(Tuple{Int, elem_type(R)}[], length(a))
+  for (i, e, c) in a
     # Allocating everything at once in the beginning is cheaper...
     d = [0 for _ in 1:n]
     for (k, c) in enumerate(digits(e >> 1; base=2))
@@ -890,7 +879,7 @@ end
 function (R::MPolyRing)(a::BinVec)
   kk = coefficient_ring(R)
   n = ngens(R)
-  p, e, c = only(a.entries)
+  p, e, c = only(a)
   ee = digits(e >> 1; base=2)
   append!(ee, [0 for _ in length(ee)+1:n])
   cc = isnothing(c) ? one(kk) : c::elem_type(kk)
@@ -951,8 +940,7 @@ function resolution!(g::Vector{BinVec{CT}};
     lookup = Dict{Int, Int}()
     q = 0
     for (k, v) in enumerate(vd)
-      p, _, c = lead(v)
-      isnothing(c) || error("non-trivial coefficient in leading term detected")
+      p = first(v.pos)
       p == q && continue
       @assert p > q
       lookup[p] = k
@@ -977,8 +965,9 @@ function resolution!(g::Vector{BinVec{CT}};
         push!(leads, e)
         push!(lleads, BinVec(kk, q, e))
       end
+      @assert init+1 == lookup[p]
       #min_pairs = minimal_pairs(lleads) # TODO: This step can be improved!
-      min_pairs = minimal_pairs(leads) # Experimental version which still gives unreasonably big results
+      min_pairs = minimal_pairs(leads) # Fast version
       # Now we go through all the found minimal syzygies and 
       # expand the full tails, to arrive at a Schreyer resolution step. 
       for (i, j, ee) in min_pairs
@@ -994,7 +983,8 @@ function resolution!(g::Vector{BinVec{CT}};
         rem = addmul!(s*a, b, t, nothing) #addmul!(s*a, b, t)
         @assert is_zero(rem) || first(lead(rem)) > pp
         new_syz = BinVec(kk, [(UInt(i+init), s, nothing), (UInt(j+init), t, nothing)])
-        sizehint!(new_syz.entries, length(rem)+2)
+        sizehint!(new_syz.pos, length(rem)+2)
+        sizehint!(new_syz.exponents, length(rem)+2)
         # tail reduction
         old_lead = (UInt(0), UInt(0))
         while !is_zero(rem)
@@ -1011,7 +1001,15 @@ function resolution!(g::Vector{BinVec{CT}};
             c = xor(c, 1) # change sign of c
             ee = _div(cc, dd)
             rem = addmul!(rem, w, c, ee) #addmul!(rem, w, c)
-            push!(new_syz.entries, (UInt(k), c, ee))
+            #rem = rem + c*(ee*w)
+            push!(new_syz.pos, UInt(k))
+            push!(new_syz.exponents, c)
+            if !isnothing(ee)
+              if !isdefined(new_syz, :coeffs)
+                new_syz.coeffs = Dict{UInt, CT}()
+              end
+              new_syz.coeffs[UInt(k)] = ee
+            end
             break
           end
           old_lead = (pp, mm)
@@ -1072,14 +1070,12 @@ function _parallel_syz(g::Vector{BinVec})
 end
 
 function shift!(a::BinVec, offset::UInt)
-  for (k, (p, m)) in enumerate(a.entries)
-    a.entries[k] = (p+offset, m)
-  end
+  a.pos .+= offset
   return a
 end
 
 function shift!(g::Vector{BinVec}, offset::UInt)
-  for (k, v) in enumerate(g)
+  for v in g
     shift!(v, offset)
   end
   return g
@@ -1174,8 +1170,9 @@ function minimal_pairs(v::Vector{BinVec{CT}}) where {CT}
   result = sizehint!(Tuple{Int, Int, UInt}[], div(length(v)^2, 2))
   for (ind, ss) in enumerate(s)
     #@show ind, ss
-    @assert length(ss.entries) == 2
-    (i, a, ca), (j, b, cb) = ss.entries
+    @assert length(ss) == 2
+    i, a, ca = ss[1]
+    j, b, cb = ss[2]
     #@show digits(a; base=2)
     #@show digits(b; base=2)
     @assert isnothing(ca) && isnothing(cb)
@@ -1404,9 +1401,9 @@ function graded_part(res::SquarefreeMonomialResolution, p::UInt, i::Int)
       v = img_gens[dom_inds[i]]
       for j in 1:n
         q = cod_inds[j]
-        ind = findfirst(p == q for (p, _) in v.entries)
+        ind = findfirst(==(q), v.pos)
         isnothing(ind) && continue
-        _, e, c = v.entries[ind]
+        _, e, c = v[ind]
         if isnothing(c)
           result[i, j] = is_one(e%2) ? -one(kk) : one(kk)
         else
@@ -1522,7 +1519,7 @@ function check_syzygies(s::Vector{BinVec{CT}}, g::Vector{BinVec{CT}}) where {CT}
   for (k, syz) in enumerate(s)
     #@show k, syz
     res = BinVec(coeff_parent(syz))
-    for (i, e, c) in syz.entries
+    for (i, e, c) in syz
       #@show g[i]
       res = addmul!(res, g[i], e, c)
     end
@@ -1560,7 +1557,7 @@ function length(a::BinVec)
 end
 
 function Base.first(a::BinVec)
-  return first(iterate(a, nothing))
+  return lead(a)
 end
 
 function Base.last(a::BinVec)
@@ -1577,5 +1574,12 @@ function Base.only(a::BinVec)
   p = only(a.pos)
   !isdefined(a, :coeffs) && return p, only(a.exponents), nothing
   return p, only(a.exponents), get(a.coeffs, p, nothing)
+end
+
+function Base.getindex(a::BinVec, i::Int)
+  @req 0 <= i <= length(a) "index out of bounds"
+  !isdefined(a, :coeffs) && return a.pos[i], a.exponents[i], nothing
+  p = a.pos[i]
+  return p, a.exponents[i], get(a.coeffs, p, nothing)
 end
 
