@@ -791,8 +791,8 @@ function resolution!(g::Vector{BinVec{CT}};
         push!(leads, e)
         push!(lleads, BinVec(kk, q, e))
       end
-      min_pairs = minimal_pairs(lleads) # TODO: This step can be improved!
-      #min_pairs = minimal_pairs(leads) # Experimental version which still gives unreasonably big results
+      #min_pairs = minimal_pairs(lleads) # TODO: This step can be improved!
+      min_pairs = minimal_pairs(leads) # Experimental version which still gives unreasonably big results
       # Now we go through all the found minimal syzygies and 
       # expand the full tails, to arrive at a Schreyer resolution step. 
       for (i, j, ee) in min_pairs
@@ -836,6 +836,7 @@ function resolution!(g::Vector{BinVec{CT}};
       init += length(leads)
     end
     #@show [Int(first(lead(v))) for v in next]
+    # sorting gives speedup and leads to fewer syzygies
     next = sort!(next; lt=_lt_rev_pos)
     #@show [Int(first(lead(v))) for v in next]
     push!(result, next)
@@ -1008,9 +1009,83 @@ function minimal_pairs(v::Vector{BinVec{CT}}) where {CT}
   return result
 end
 
-# Experimental version which still gives too big results.
-function minimal_pairs(g::Vector{UInt})
-  n = length(g)
+# Interpret the entries in `g` as exponent vectors of squarefree 
+# monomials in binary encoding and produce a list of minimal 
+# generators for the syzygy module. 
+# 
+# We use the following Lemma. Suppose g = ⟨f₁,…,fᵣ⟩ and 
+# sᵢⱼ = xᵅ⋅eᵢ- xᵝ⋅eⱼ is the syzygy for lcm(fᵢ, fⱼ) with i < j. 
+# Then sᵢⱼ is a minimal generator of the syzygy module if and 
+# only if for every i < k, k != j we have that xᵅ is not divisible 
+# by xᵞ, the monomial in the leading term of sᵢₖ. 
+#
+# proof: The elements sᵢⱼ generate the syzygy module and the set 
+# of minimal generators is unique. 
+function minimal_pairs(gg::Vector{UInt})
+  n = length(gg)
+  g = UInt[x & ~UInt(1) for x in gg] # Discard the sign bits
+  #lcms = UInt[a|b for a in g, b in g]
+  #alphas = UInt[xor(lcms[k, i], g[i]) for k in 1:n, i in 1:n]
+  result = sizehint!(Tuple{Int, Int, UInt}[], div(n^2, 2))
+  # we iterate over all the pairs and gather the minimal ones
+  buckets = Dict{UInt, Vector{Int}}()
+  for i in 1:(n-1)
+    # we consider syzygy pairs with `i` as its first index
+    mon = g[i]
+    # compute the monomial xᵅ for the pair sᵢⱼ = xᵅ⋅eᵢ - xᵝ⋅eⱼ for j > i
+    alphas = UInt[xor(mon|g[j], mon) for j in (i+1):n]
+    # Now we try to find out which one of these pairs is redundant. 
+    # For instance, if sᵢⱼ = xᵅ⋅eᵢ - xᵝ⋅eⱼ and sᵢₖ = xᵞ⋅eᵢ - xᵟ⋅eₖ with 
+    # xᵞ⋅xᵋ = xᵅ, then sᵢⱼ = xᵋ⋅sᵢₖ + λ ⋅sⱼₖ for some λ. This is because 
+    # the difference sᵢⱼ - xᵋ⋅sᵢₖ is a syzygy of fⱼ and fₖ and thus must 
+    # be divisible by sⱼₖ. In such a case we may therefore discard sᵢⱼ
+    # since it can be reconstructed as a linear combination of other 
+    # syzygies. 
+    #   If xᵋ is not a unit, then this is not mutual and the partial 
+    # ordering by divisibility takes care that we do not delete too much. 
+    # All syzygies sᵢⱼ, whose leading monomial xᵅ is not divisible by the 
+    # leading monomial of any other syzygy sᵢₖ, will survive this process. 
+    #   Problems may arise from syzygies with the same leading monomial. 
+    # In such case they can be used to cancel each other with the above 
+    # argument and we have to make sure we do not cancel too much. To this 
+    # end we first compare only syzygies whose leading monomials are not 
+    # conjugate. From the remaining ones we select just one from every 
+    # group with the same leading monomial. 
+    unique_alphas = sizehint!(UInt[], n)
+    empty!(buckets)
+    for j in 1:n-i
+      alpha = alphas[j]
+      bucket = get!(buckets, alpha) do
+        Int[]
+      end
+      # push the first occurence of `alpha` into an extra list which stays ordered in that way
+      is_empty(bucket) && push!(unique_alphas, alpha)
+      push!(bucket, j+i)
+    end
+    for (k, alpha) in enumerate(unique_alphas)
+      !(alpha in keys(buckets)) && continue
+      #@show k, digits(alpha; base=2), buckets[alpha]
+      for (l, beta) in enumerate(unique_alphas)
+        l == k && continue
+        !(beta in keys(buckets)) && continue
+        #@show l, digits(beta; base=2), buckets[beta]
+        alpha == beta && error("double key found")
+        success, q = _binary_vector_divides(alpha, beta)
+        #@show success
+        if success 
+          delete!(buckets, alpha)
+          break;
+        end
+      end
+    end
+    for (alpha, alpha_inds) in buckets
+      #@show Int(alpha), alpha_inds
+      j = minimum(alpha_inds)
+      push!(result, (i, j, gg[i]|gg[j]))
+    end
+  end
+  return result
+
   lcms = Union{UInt, Nothing}[a | b for a in g, b in g]
   buckets = sizehint!(Vector{Tuple{UInt, UInt, Int}}[], n) # raw syzygies to be reduced
   # we apply the chain criterion: If (i, j) produces an lcm which is divisible by k, 
