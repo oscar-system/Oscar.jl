@@ -553,7 +553,6 @@ function groebner_basis!(gens::Vector{BinVec{CT}}) where {CT}
   gens = interreduce!(gens)
   pairs_todo = [(i, j) for i in 1:length(gens)-1 for j in i+1:length(gens)]
   while !isempty(pairs_todo)
-    counter += 1
     i, j = pop!(pairs_todo)
     u = gens[i]
     v = gens[j]
