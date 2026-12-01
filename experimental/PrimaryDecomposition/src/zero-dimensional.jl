@@ -131,8 +131,11 @@ end
 
 # Minimal polynomial of the matrix `M` (acting on row vectors) with respect to the
 # cyclic vector `e_1`, which is the coordinate vector of 1 in the monomial basis.
+# Since 1 generates `R/I`, this is the minimal polynomial of `M`, which FLINT
+# computes much faster over `QQ` and finite fields.
 function _pd_min_poly(T, M::MatElem)
   F = base_ring(M)
+  (F isa QQField || F isa FinField) && return minpoly(T, M)
   d = nrows(M)
   v = [i == 1 ? one(F) : zero(F) for i in 1:d]
   rows = Vector{Vector{elem_type(F)}}()   # reduced vectors
