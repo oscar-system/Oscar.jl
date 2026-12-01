@@ -201,6 +201,40 @@ function _pd_try_zero_decomposition_lex_zero(I::MPolyIdeal; primary::Bool)
   end
 end
 
+# Primes `P` containing the zero-dimensional ideal `I`, among them its minimal
+# primes, as pairs `(P, P)`, or `nothing` if Singular cannot work with the
+# coefficient field or fails. As in `minAssPrimes` of `primdec.lib`, the
+# lexicographical basis is split by Möller's algorithm with factorization
+# (`triangMH` of `triang.lib`) into triangular sets, whose zero sets cover the one
+# of `I`. They are small, and the matrix based decomposition finds their primes
+# quickly, whereas `zero_decomp` can be very slow over `QQ`, for instance for
+# `cyclic-6`.
+function _pd_try_zero_primes_triangular(I::MPolyIdeal)
+  R = base_ring(I)
+  _pd_singular_supported(coefficient_ring(R)) || return nothing
+  T = typeof(I)
+  try
+    o = lex(R)
+    Sg = singular_generators(ideal(R, collect(groebner_basis(I; ordering=o, algorithm=:fglm))), o)
+    Sg.isGB = true
+    old = Singular.libSingular.set_option("OPT_REDSB", true)
+    sets = try
+      Singular.LibTriang.triangMH(Sg, 2)
+    finally
+      Singular.libSingular.set_option("OPT_REDSB", old)
+    end
+    res = Tuple{T,T}[]
+    for J in sets
+      gs = filter(!is_zero, collect(IdealGens(R, J)))
+      append!(res, _pd_zero_dimensional_decomposition(ideal(R, gs); primary=false))
+    end
+    return res
+  catch e
+    e isa ErrorException || rethrow()
+    return nothing
+  end
+end
+
 # The number of monomials that are not divisible by any of the exponent vectors
 # `leads`, which is the dimension of the quotient by a zero-dimensional ideal if the
 # vectors are the leading monomials of a Groebner basis.

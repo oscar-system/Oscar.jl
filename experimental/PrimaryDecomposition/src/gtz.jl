@@ -23,7 +23,8 @@ function _pd_gtz_step(I::MPolyIdeal; mode::Symbol=:primary)
   d = dim(I)
   if d == 0
     primary = mode == :primary
-    comps = _pd_try_zero_decomposition_lex_zero(I; primary)
+    comps = primary ? nothing : _pd_try_zero_primes_triangular(I)
+    comps === nothing && (comps = _pd_try_zero_decomposition_lex_zero(I; primary))
     comps === nothing && (comps = _pd_zero_dimensional_decomposition(I; primary))
     return comps, typeof(I)[]
   end
@@ -164,10 +165,12 @@ function minimal_associated_primes_gtz(I::MPolyIdeal)
   I = _pd_clean(I)
   _pd_is_unit(I) && return T[]
   primes = T[]
-  todo = [I]
+  todo = filter(!_pd_is_unit, _pd_factorizing_pieces(I))
   while !isempty(todo)
     cur = pop!(todo)
-    # only the part of `cur` that is not already covered by known primes is relevant
+    # every prime containing `cur` contains a prime found so far that lies in
+    # `cur`, so it is not a new minimal prime
+    any(P -> is_subset(P, cur), primes) && continue
     comps, rest = _pd_gtz_step(cur; mode=:radical)
     for (_, P) in comps
       push!(primes, P)
@@ -175,4 +178,22 @@ function minimal_associated_primes_gtz(I::MPolyIdeal)
     append!(todo, filter(!_pd_is_unit, rest))
   end
   return _pd_minimal_elements(primes)
+end
+
+# The ideals computed by Singular's factorizing Groebner basis algorithm `facstd`,
+# whose zero sets cover the one of `I`, together with their standard bases. The
+# minimal primes of `I` are the minimal ones among the minimal primes of these
+# ideals, which are usually much smaller than `I`; see `minAssGTZ` of
+# `primdec.lib`. As there, zero-dimensional ideals are not split, since they are
+# split into triangular sets instead, and `facstd` can be expensive for them.
+function _pd_factorizing_pieces(I::MPolyIdeal)
+  R = base_ring(I)
+  _pd_singular_supported(coefficient_ring(R)) || return [I]
+  dim(I) == 0 && return [I]
+  o = degrevlex(R)
+  return map(Singular.facstd(singular_generators(I, o))) do sid
+    J = MPolyIdeal(R, sid)
+    J.gb[o] = IdealGens(R, sid)
+    return J
+  end
 end
