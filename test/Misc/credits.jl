@@ -8,7 +8,7 @@
   RG = invariant_ring(N1, N2)
   cred = @collect_credits primary_invariants(RG)
   @test only(keys(cred)) == Oscar.CREDIT_Kem99
-  @test occursin("@Article{Kem99,", AbstractAlgebra.Credits.bibtex(cred))
+  @test Oscar.CREDIT_Kem99.doi == "10.1006/jsco.1998.0247"
   @test isempty(@collect_credits primary_invariants(RG))   # cached
 
   cred = @collect_credits begin

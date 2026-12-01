@@ -6,26 +6,18 @@
 #   ...
 #   @credit CREDIT_Kem99
 
-const _bibtex_entries = let file = joinpath(@__DIR__, "..", "..", "docs", "oscar_references.bib")
+const _dois = let file = joinpath(@__DIR__, "..", "..", "docs", "oscar_references.bib")
   include_dependency(file)
-  text = read(file, String)
-  entries = Dict{String, String}()
-  for m in eachmatch(r"^@(\w+)\s*\{\s*([^,\s]+)\s*,"m, text)
-    lowercase(m.captures[1]) in ("comment", "string", "preamble") && continue
-    # the entry ends at the brace that closes the first `{`
-    i, depth = m.offset, 0
-    while true
-      c = codeunit(text, i)
-      depth += (c == UInt8('{')) - (c == UInt8('}'))
-      c == UInt8('}') && depth == 0 && break
-      i += 1
-    end
-    entries[m.captures[2]] = text[m.offset:i]
+  dois = Dict{String, String}()
+  for entry in split(read(file, String), r"^@"m)
+    key = match(r"^\w+\s*\{\s*([^,\s]+)\s*,", entry)
+    doi = match(r"^\s*doi\s*=\s*\{([^{}]*)\}"m, entry)
+    key === nothing || doi === nothing || (dois[key[1]] = doi[1])
   end
-  entries
+  dois
 end
 
 function _credit(key::String)
-  haskey(_bibtex_entries, key) || error("key $key is not in docs/oscar_references.bib")
-  return Credit(key, _bibtex_entries[key])
+  haskey(_dois, key) || error("key $key has no DOI in docs/oscar_references.bib")
+  return Credit(key, _dois[key])
 end
