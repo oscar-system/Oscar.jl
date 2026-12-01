@@ -74,10 +74,11 @@ function primary_decomposition_sy(I::MPolyIdeal)
   I = _pd_clean(I)
   _pd_is_unit(I) && return Tuple{T,T}[]
   res = Tuple{T,T}[]
+  found = nothing
   todo = [I]
   while !isempty(todo)
     J = pop!(todo)
-    _pd_is_unit(J) && continue
+    (_pd_is_unit(J) || _pd_covered(found, J)) && continue
     primes = minimal_associated_primes_gtz(J)
     R = base_ring(J)
     if length(primes) == 1
@@ -91,7 +92,7 @@ function primary_decomposition_sy(I::MPolyIdeal)
     end
     for (Q, P) in pseudo
       prim, rest = _pd_extract(Q, P)
-      push!(res, (prim, P))
+      found = _pd_push_component!(res, found, prim, P)
       append!(todo, rest)
     end
   end

@@ -87,14 +87,34 @@ function primary_decomposition_gtz(I::MPolyIdeal)
   I = _pd_clean(I)
   _pd_is_unit(I) && return Tuple{T,T}[]
   res = Tuple{T,T}[]
+  found = nothing
   todo = [I]
   while !isempty(todo)
     cur = pop!(todo)
+    _pd_covered(found, cur) && continue
     comps, rest = _pd_gtz_step(cur; mode=:primary)
-    append!(res, comps)
+    for (Q, P) in comps
+      found = _pd_push_component!(res, found, Q, P)
+    end
     append!(todo, filter(!_pd_is_unit, rest))
   end
   return _pd_irredundant(res)
+end
+
+# The primary decompositions collect their components in a list together with the
+# intersection `found` of them, which is `nothing` as long as the list is empty.
+# Throughout, `I` is the intersection of the components found so far and of the
+# ideals that are left to be decomposed, so an ideal or a component containing
+# `found` is redundant and is skipped, as with the ideal `ser` in `decomp` of
+# `primdec.lib`. This avoids the decomposition of many embedded components.
+_pd_covered(found, J::MPolyIdeal) = found !== nothing && is_subset(found, J)
+
+# Add the component `(Q, P)` to `res` unless it is redundant, and return the new
+# intersection of the components.
+function _pd_push_component!(res::Vector, found, Q::MPolyIdeal, P::MPolyIdeal)
+  _pd_covered(found, Q) && return found
+  push!(res, (Q, P))
+  return found === nothing ? Q : intersect(found, Q)
 end
 
 # Remove duplicates and redundant primary components, and merge components
@@ -111,18 +131,16 @@ function _pd_irredundant(L::Vector{Tuple{T,T}}) where {T<:MPolyIdeal}
       merged[idx] = (intersect(merged[idx][1], Q), P)
     end
   end
-  # drop components whose removal does not change the intersection; a component
-  # with a prime that contains no other prime is isolated and therefore needed
-  keep = trues(length(merged))
-  for i in eachindex(merged)
-    isolated = all(j -> j == i || !is_subset(merged[j][2], merged[i][2]), eachindex(merged))
-    isolated && continue
-    others = [merged[j][1] for j in eachindex(merged) if j != i && keep[j]]
-    isempty(others) && continue
-    inter = length(others) == 1 ? others[1] : intersect(others...)
-    if is_subset(inter, merged[i][1])
-      keep[i] = false
-    end
+  # A component `Q` with prime `P` is redundant if and only if the intersection of
+  # the other components whose primes are contained in `P` lies in `Q`, since the
+  # remaining components become the unit ideal when localizing at `P`. These primes
+  # have a larger dimension, so the components are decided in the order of
+  # decreasing dimension, and only the components that are kept are needed.
+  keep = falses(length(merged))
+  for i in sortperm([dim(P) for (_, P) in merged]; rev=true)
+    Q, P = merged[i]
+    below = [merged[j][1] for j in eachindex(merged) if keep[j] && is_subset(merged[j][2], P)]
+    keep[i] = isempty(below) || !is_subset(length(below) == 1 ? below[1] : intersect(below...), Q)
   end
   return merged[keep]
 end
