@@ -12,8 +12,30 @@ _pd_terms(f::MPolyRingElem) = ((coeff(f, i), exponent_vector(f, i)) for i in 1:l
 # Equality of ideals.
 _pd_ideals_equal(I::MPolyIdeal, J::MPolyIdeal) = is_subset(I, J) && is_subset(J, I)
 
-# Whether `I` is the unit ideal.
-_pd_is_unit(I::MPolyIdeal) = is_one(I)
+# Whether `I` is the unit ideal. In contrast to `is_one`, the generators of `I`
+# are not converted from Singular, where the ideals of the algorithms usually
+# come from, and only the standard basis is computed.
+function _pd_is_unit(I::MPolyIdeal)
+  o = degrevlex(base_ring(I))
+  G = singular_generators(groebner_basis(I; ordering=o), o)
+  return Singular.ngens(G) == 1 && !is_zero(G[1]) && is_constant(G[1])
+end
+
+# The ideal `I + <gs>`, generated in Singular by the standard basis of `I` for the
+# degree reverse lexicographical ordering and the polynomials `gs`, so that its
+# standard basis is cheap. In contrast to `I + ideal(R, gs)` the generators of `I`
+# are neither converted between Oscar and Singular nor compared with each other.
+function _pd_add(I::MPolyIdeal, gs::Vector)
+  R = base_ring(I)
+  o = degrevlex(R)
+  SG = singular_generators(groebner_basis(I; ordering=o), o)
+  SR = base_ring(SG)
+  Sg = singular_generators(ideal(R, gs), o)
+  if base_ring(Sg) !== SR
+    Sg = Singular.map_ideal(Singular.AlgebraHomomorphism(base_ring(Sg), SR, gens(SR)), Sg)
+  end
+  return MPolyIdeal(R, SG + Sg)
+end
 
 # Remove zero generators and make sure that the ideal has a Groebner basis cached.
 function _pd_clean(I::MPolyIdeal)

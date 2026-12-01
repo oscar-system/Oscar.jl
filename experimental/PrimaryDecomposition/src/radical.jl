@@ -28,7 +28,7 @@ function _pd_radical_step(I::MPolyIdeal)
     S = length(parts) == 1 ? parts[1] : intersect(parts...)
   end
   _, facs, _, _ = _pd_split_by(I, cs)
-  return S, [I + ideal(R, [g]) for g in facs]
+  return S, [_pd_add(I, [g]) for g in facs]
 end
 
 @doc raw"""
@@ -47,14 +47,14 @@ true
 function radical_kl(I::MPolyIdeal)
   R = base_ring(I)
   I = _pd_clean(I)
-  is_one(I) && return I
+  _pd_is_unit(I) && return I
   parts = typeof(I)[]
   todo = [I]
   while !isempty(todo)
     cur = pop!(todo)
     S, rest = _pd_radical_step(cur)
     push!(parts, S)
-    append!(todo, filter(!is_one, rest))
+    append!(todo, filter(!_pd_is_unit, rest))
   end
   return length(parts) == 1 ? parts[1] : intersect(parts...)
 end

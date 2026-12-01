@@ -15,7 +15,7 @@ function _pd_equidim_pieces(I::MPolyIdeal; radical::Bool=false)
   todo = [_pd_clean(I)]
   while !isempty(todo)
     cur = pop!(todo)
-    is_one(cur) && continue
+    _pd_is_unit(cur) && continue
     d = dim(cur)
     if d == 0 || d == n
       push!(pieces, (d, radical && d == 0 ? _pd_zero_radical(cur) : cur))
@@ -27,10 +27,10 @@ function _pd_equidim_pieces(I::MPolyIdeal; radical::Bool=false)
       E = _pd_extension(R, U)
       S = _pd_contract(E, gens(_pd_zero_radical(_pd_extend_ideal(E, cur))))
       _, facs, _, _ = _pd_split_by(cur, cs)
-      rest = [cur + ideal(R, [g]) for g in facs]
+      rest = [_pd_add(cur, [g]) for g in facs]
     else
       S, _, f, k = _pd_split_by(cur, cs)
-      rest = k == 0 ? typeof(cur)[] : [cur + ideal(R, [f^k])]
+      rest = k == 0 ? typeof(cur)[] : [_pd_add(cur, [f^k])]
     end
     push!(pieces, (d, S))
     append!(todo, rest)
@@ -72,7 +72,7 @@ julia> length(Oscar.equidim(ideal(R, [x*y, x*z])))
 """
 function equidim(I::MPolyIdeal)
   I = _pd_clean(I)
-  is_one(I) && return [I]
+  _pd_is_unit(I) && return [I]
   parts = [S for (_, S) in _pd_group_pieces(_pd_equidim_pieces(I))]
   # drop the loci that do not contribute to the intersection, starting with the
   # lowest dimension
@@ -110,7 +110,7 @@ Compute the intersection of the associated primes of `I` of maximal dimension.
 """
 function equi_radical(I::MPolyIdeal)
   I = _pd_clean(I)
-  is_one(I) && return I
+  _pd_is_unit(I) && return I
   return last(_pd_equidim_radicals(I))
 end
 
@@ -122,6 +122,6 @@ order of dimension.
 """
 function prepare_ass(I::MPolyIdeal)
   I = _pd_clean(I)
-  is_one(I) && return [I]
+  _pd_is_unit(I) && return [I]
   return _pd_equidim_radicals(I)
 end

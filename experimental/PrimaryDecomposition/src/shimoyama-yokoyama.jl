@@ -51,7 +51,7 @@ function _pd_extract(Q::MPolyIdeal, P::MPolyIdeal)
   U = _pd_independent_set(P)
   S, _, f, k = _pd_split_by(Q, _pd_lead_coeffs(Q, U))
   k == 0 && return S, typeof(Q)[]
-  return S, [Q + ideal(R, [f^k])]
+  return S, [_pd_add(Q, [f^k])]
 end
 
 @doc raw"""
@@ -72,12 +72,12 @@ julia> length(primary_decomposition_sy(ideal(R, [x^2, x*y])))
 function primary_decomposition_sy(I::MPolyIdeal)
   T = typeof(I)
   I = _pd_clean(I)
-  is_one(I) && return Tuple{T,T}[]
+  _pd_is_unit(I) && return Tuple{T,T}[]
   res = Tuple{T,T}[]
   todo = [I]
   while !isempty(todo)
     J = pop!(todo)
-    is_one(J) && continue
+    _pd_is_unit(J) && continue
     primes = minimal_associated_primes_gtz(J)
     R = base_ring(J)
     if length(primes) == 1
@@ -87,7 +87,7 @@ function primary_decomposition_sy(I::MPolyIdeal)
       pseudo = [(saturation(J, ideal(R, [f])), P) for (f, P) in zip(seps, primes)]
       f, S = _pd_generic_separator(J, seps)
       _, k = saturation_with_index(J, ideal(R, [f]))
-      k > 0 && push!(todo, J + ideal(R, [f^k]))
+      k > 0 && push!(todo, _pd_add(J, [f^k]))
     end
     for (Q, P) in pseudo
       prim, rest = _pd_extract(Q, P)

@@ -54,10 +54,10 @@ function _pd_gtz_step(I::MPolyIdeal; mode::Symbol=:primary)
   if k == 0
     rest = T[]
   elseif primary
-    rest = [I + ideal(R, [f^k])]
+    rest = [_pd_add(I, [f^k])]
   else
     # every prime containing `I` and `f` contains some irreducible factor of `f`
-    rest = [I + ideal(R, [g]) for g in facs]
+    rest = [_pd_add(I, [g]) for g in facs]
   end
   return res, rest
 end
@@ -85,14 +85,14 @@ function primary_decomposition_gtz(I::MPolyIdeal)
   R = base_ring(I)
   T = typeof(I)
   I = _pd_clean(I)
-  is_one(I) && return Tuple{T,T}[]
+  _pd_is_unit(I) && return Tuple{T,T}[]
   res = Tuple{T,T}[]
   todo = [I]
   while !isempty(todo)
     cur = pop!(todo)
     comps, rest = _pd_gtz_step(cur; mode=:primary)
     append!(res, comps)
-    append!(todo, filter(!is_one, rest))
+    append!(todo, filter(!_pd_is_unit, rest))
   end
   return _pd_irredundant(res)
 end
@@ -144,7 +144,7 @@ julia> length(minimal_associated_primes_gtz(ideal(R, [x*y, x*z])))
 function minimal_associated_primes_gtz(I::MPolyIdeal)
   T = typeof(I)
   I = _pd_clean(I)
-  is_one(I) && return T[]
+  _pd_is_unit(I) && return T[]
   primes = T[]
   todo = [I]
   while !isempty(todo)
@@ -154,7 +154,7 @@ function minimal_associated_primes_gtz(I::MPolyIdeal)
     for (_, P) in comps
       push!(primes, P)
     end
-    append!(todo, filter(!is_one, rest))
+    append!(todo, filter(!_pd_is_unit, rest))
   end
   return _pd_minimal_elements(primes)
 end
