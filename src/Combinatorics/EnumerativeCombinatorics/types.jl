@@ -207,6 +207,7 @@ end
 # multiplicities of the values. `W` is the type of the sums, see `_sum_type`.
 mutable struct PartitionsFixedNumPartsAndValuesState{T<:IntegerUnion, W<:IntegerUnion}
   x::Vector{T}      # current partition, x[1:k - t] is set
+  w::Vector{W}      # the values as W
   lev::Vector{Int}  # stack of the indices l of the values in use
   cnt::Vector{Int}  # cnt[d] = multiplicity of v[lev[d]]
   depth::Int
@@ -242,7 +243,8 @@ struct PartitionsFixedValues{T<:IntegerUnion}
 
     kmin = div(n, v[end])
     kmax = div(n, v[1])
-    return new{T}(n, v, fill(kmax, length(v)), kmin, kmax)
+    # kmax == 0 if v[1] > n, but multiplicities must be positive
+    return new{T}(n, v, fill(max(kmax, 1), length(v)), kmin, kmax)
   end
 
   # Constructor with multiplicities

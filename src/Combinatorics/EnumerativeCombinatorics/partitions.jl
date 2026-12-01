@@ -640,7 +640,7 @@ end
 # Capping at typemax(W) >= n
 #
 # The search tests y > maxsum(l, t) only for y <= n, and y < minsum(t) and
-# v[i] <= s - minsum(t) only for y < n and v[i] > 0. So minsum and maxsum may be
+# w[i] <= s - minsum(t) only for y < n and w[i] > 0. So minsum and maxsum may be
 # capped at typemax(W) without changing any outcome.
 
 # x + y for 0 <= x and 0 <= y <= typemax(W), capped at typemax(W)
@@ -650,12 +650,12 @@ function _add_capped(x::W, y) where W
   return overflow ? typemax(W) : s
 end
 
-# maxsum(l, t), capped, summing the available parts from v[l] downwards
-function _max_sum_capped(C::Vector{Int}, v::Vector, l::Int, t::Int, ::Type{W}) where W
-  m = zero(W)
+# maxsum(l, t) as a U, capped, summing the available parts from w[l] downwards
+function _max_sum_capped(C::Vector{Int}, w::Vector, l::Int, t::Int, ::Type{U}) where U
+  m = zero(U)
   while t > 0
     c = min(C[l + 1] - C[l], t)
-    m = _add_capped(m, c * v[l])
+    m = _add_capped(m, c * w[l])
     t -= c
     l -= 1
   end
@@ -663,17 +663,18 @@ function _max_sum_capped(C::Vector{Int}, v::Vector, l::Int, t::Int, ::Type{W}) w
 end
 
 # maxsum(l, t) for 0 <= t <= C[l + 1]: all available parts with values in
-# v[p + 1:l] and the rest from v[p], capped. Unless st.overflow, every maxsum
+# w[p + 1:l] and the rest from w[p], capped. Unless st.overflow, every maxsum
 # fits into W, so the wrapped differences of the prefix sums are exact.
-@inline function _max_sum(st::PartitionsFixedNumPartsAndValuesState{T, W}, v::Vector, l::Int, t::Int) where {T, W}
+@inline function _max_sum(st::PartitionsFixedNumPartsAndValuesState{T, W}, l::Int, t::Int) where {T, W}
   @inbounds begin
     C = st.C
+    w = st.w
     sums = st.sums
     t == 0 && return zero(W)
-    st.overflow && return @noinline _max_sum_capped(C, v, l, t, W)
+    st.overflow && return @noinline _max_sum_capped(C, w, l, t, W)
     rest = C[l + 1] - t
     p = _search_down(C, rest, l)
-    return sums[l + 1] - sums[p + 1] + (C[p + 1] - rest) * v[p]
+    return sums[l + 1] - sums[p + 1] + (C[p + 1] - rest) * w[p]
   end
 end
 
@@ -685,8 +686,11 @@ function _initial_state(P::PartitionsFixedNumPartsAndValues{T}) where T
   mu = multiplicities(P)
   W = _sum_type(T)
 
-  # Values above n never occur. Capping at div(n, v[l]) keeps every product
-  # c * v[l] at most n. The prefix sums may wrap around.
+  # The search computes with w, the values as W, as the values of an abstract T
+  # can be of a type narrower than n. Values above n never occur. Capping at
+  # div(n, v[l]) keeps every product c * w[l] at most n. The prefix sums may
+  # wrap around.
+  w = convert(Vector{W}, v)
   r = searchsortedlast(v, n)
   C = zeros(Int, r + 1)
   sums = zeros(W, r + 1)
@@ -697,15 +701,16 @@ function _initial_state(P::PartitionsFixedNumPartsAndValues{T}) where T
       c = Int(q)
     end
     C[l + 1] = C[l] + c
-    sums[l + 1] = sums[l] + c * v[l]
+    sums[l + 1] = sums[l] + c * w[l]
   end
   k > C[end] && return nothing
   k == 0 && !iszero(n) && return nothing
 
-  # maxsum(r, k) bounds every maxsum and minsum
-  M = _max_sum_capped(C, v, r, k, W)
+  # maxsum(r, k) bounds every maxsum and minsum. Computing it in a wider type
+  # tells whether it exceeds typemax(W).
+  M = _max_sum_capped(C, w, r, k, W <: Base.BitInteger ? widen(W) : W)
   M < n && return nothing
-  overflow = W <: Base.BitInteger && M == typemax(W)
+  overflow = W <: Base.BitInteger && M > typemax(W)
 
   # minsums[t + 1] = minsum(t), capped
   minsums = Vector{W}(undef, k + 1)
@@ -715,11 +720,13 @@ function _initial_state(P::PartitionsFixedNumPartsAndValues{T}) where T
     while C[l + 1] < t
       l += 1
     end
-    minsums[t + 1] = _add_capped(minsums[t], v[l])
+    minsums[t + 1] = _add_capped(minsums[t], w[l])
   end
 
+  # Not zeros(T, k), as zero(T) need not exist, e.g. for T = Union{Int8, UInt8}
+  x = Vector{T}(undef, k)
   d = min(k, r)
-  return PartitionsFixedNumPartsAndValuesState{T, W}(zeros(T, k), zeros(Int, d), zeros(Int, d), 0, k, W(n), C, sums, minsums, overflow)
+  return PartitionsFixedNumPartsAndValuesState{T, W}(x, w, zeros(Int, d), zeros(Int, d), 0, k, W(n), C, sums, minsums, overflow)
 end
 
 # Return the largest i <= hi with a[i] <= y, or 0 if there is none, for sorted a.
@@ -753,9 +760,11 @@ end
 # Fill the remaining parts with values in v[1:top], each as often as possible.
 # Return false at a dead end. The levels pushed so far then stay on the stack,
 # with st.t parts of sum st.s left to fill, and `_next!` backtracks from there.
+# The arithmetic uses st.w, the output v.
 function _descend!(st::PartitionsFixedNumPartsAndValuesState, v::Vector, top::Int)
   @inbounds begin
     x = st.x
+    w = st.w
     C = st.C
     minsums = st.minsums
     k = length(x)
@@ -764,7 +773,7 @@ function _descend!(st::PartitionsFixedNumPartsAndValuesState, v::Vector, top::In
     found = true
     while t > 0
       # The largest l allowed by (L); no l means no completion
-      l = _search_down(v, s - minsums[t], top)
+      l = _search_down(w, s - minsums[t], top)
       if l == 0
         found = false
         break
@@ -776,16 +785,16 @@ function _descend!(st::PartitionsFixedNumPartsAndValuesState, v::Vector, top::In
       # t > C[l], and a = 0 fails as well.
       lo = max(1, t - C[l])
       hi = min(C[l + 1] - C[l], t)
-      if lo > hi || s - lo * v[l] < minsums[t - lo + 1]
+      if lo > hi || s - lo * w[l] < minsums[t - lo + 1]
         found = false
         break
       end
-      if s - hi * v[l] >= minsums[t - hi + 1]
+      if s - hi * w[l] >= minsums[t - hi + 1]
         lo = hi
       end
       while lo < hi
         mid = (lo + hi + 1) >> 1
-        if s - mid * v[l] >= minsums[t - mid + 1]
+        if s - mid * w[l] >= minsums[t - mid + 1]
           lo = mid
         else
           hi = mid - 1
@@ -795,7 +804,7 @@ function _descend!(st::PartitionsFixedNumPartsAndValuesState, v::Vector, top::In
 
       # Upper bound of (B); if it fails for this a, it fails for all smaller
       # a by (M2), and larger a fail the lower bound
-      if s - a * v[l] > _max_sum(st, v, l - 1, t - a)
+      if s - a * w[l] > _max_sum(st, l - 1, t - a)
         found = false
         break
       end
@@ -807,7 +816,7 @@ function _descend!(st::PartitionsFixedNumPartsAndValuesState, v::Vector, top::In
         x[i] = v[l]
       end
       t -= a
-      s -= a * v[l]
+      s -= a * w[l]
       top = l - 1
     end
     st.t = t
@@ -820,19 +829,20 @@ end
 # Return false if there is none.
 function _next!(st::PartitionsFixedNumPartsAndValuesState, v::Vector)
   @inbounds begin
+    w = st.w
     while st.depth > 0
       d = st.depth
       l = st.lev[d]
       c = st.cnt[d] - 1
       t = st.t + 1
-      s = st.s + v[l]
+      s = st.s + w[l]
 
       # c copies of v[l]. The lower bound of (B) held for c + 1, so it holds
       # by (M1). If capacity or the upper bound fails, it fails for all
       # smaller c by (M2), so level l is done.
-      if t > st.C[l] || s > _max_sum(st, v, l - 1, t)
+      if t > st.C[l] || s > _max_sum(st, l - 1, t)
         st.t = t + c
-        st.s = s + c * v[l]
+        st.s = s + c * w[l]
         st.depth = d - 1
         continue
       end

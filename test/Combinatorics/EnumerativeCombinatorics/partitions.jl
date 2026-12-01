@@ -216,14 +216,18 @@
 
     @test collect(partitions(0, Int[])) == [partition(Int[])]
     @test collect(partitions(1, Int[])) == Partition{Int}[]
+    @test collect(partitions(1, [2])) == Partition{Int}[]
     @test collect(partitions(0, Int[], Int[])) == [partition(Int[])]
     @test collect(partitions(1, Int[], Int[])) == Partition{Int}[]
   end
 
-  # Bounds in partitions(n, k, v, mu) must not underflow or overflow
-  @testset "partitions(n, k, v, mu) for unsigned and large integers" begin
+  # partitions(n, k, v, mu) for other integer types and values near typemax
+  @testset "partitions(n, k, v, mu) for unsigned, abstract and large integers" begin
     @test collect(partitions(UInt(31), 3, UInt[1, 2, 6, 10, 15], [3, 2, 2, 2, 2])) == [partition(UInt[15, 15, 1]), partition(UInt[15, 10, 6])]
     @test collect(partitions(UInt(31), 3, Integer[1, 2, 6, 10, 15], [3, 2, 2, 2, 2])) == [partition(Integer[15, 15, 1]), partition(Integer[15, 10, 6])]
+    @test collect(partitions(2big(typemax(Int)), 2, Integer[typemax(Int)], [2])) == [partition(Integer[typemax(Int), typemax(Int)])]
+    v = Union{Int8, UInt8}[Int8(1), UInt8(2)]
+    @test collect(partitions(Int8(3), 2, v, [1, 1])) == [partition(v[[2, 1]])]
     m = div(typemax(UInt), 2)
     @test collect(partitions(typemax(UInt), [m, m + 1, m + 2], [1, 1, 1])) == [partition([m + 1, m])]
     m = div(typemax(Int), 40)
