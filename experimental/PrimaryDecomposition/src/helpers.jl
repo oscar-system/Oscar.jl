@@ -352,7 +352,7 @@ function _pd_contraction_generators(E::_PDExtension, Z, D::Int)
       dg = total_degree(g)
       dg > deg - 1 && continue
       for m in _pd_monomials_upto(ngens(R), deg - dg)
-        row = zeros(K, length(sub))
+        row = [zero(K) for _ in eachindex(sub)]
         for (c, e) in _pd_terms(g)
           row[subidx[e + m]] = c
         end
