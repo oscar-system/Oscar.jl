@@ -4,7 +4,9 @@
 # c*xᵃ with aᵢ∈ {0, 1}.
 mutable struct BinVec{CT}
   parent::Field
-  entries::Vector{Union{Tuple{UInt, UInt, CT}, Tuple{UInt, UInt, Nothing}}} # entries are (i, e) with i the position in the module
+  pos::Vector{UInt}
+  exponents::Vector{UInt}
+  coeffs::Dict{UInt, CT}             # entries are (i, e) with i the position in the module
                                      # and e the bit-vector with the first bit encoding 
                                      # the coefficient ±1 and the remainder the exponent 
                                      # vector a as above
@@ -19,27 +21,27 @@ mutable struct BinVec{CT}
   #   non-zero exponents second term ---------------------------------+
   function BinVec(parent::Field)
     CT = elem_type(parent)
-    return new{CT}(parent, Vector{Union{Tuple{UInt, UInt, CT}, Tuple{UInt, UInt, Nothing}}}())
+    return new{CT}(parent)
   end
 
   function BinVec(parent::Field, pos::UInt, mon::UInt)
     CT = elem_type(parent)
-    return new{CT}(parent, Union{Tuple{UInt, UInt, CT}, Tuple{UInt, UInt, Nothing}}[(pos, mon, nothing)])
+    return new{CT}(parent, [pos], [mon])
   end
   
   function BinVec(parent::Field, pos::UInt, mon::UInt, coeff)
     CT = elem_type(parent)
     if is_one(coeff)
-      return new{CT}(parent, Union{Tuple{UInt, UInt, CT}, Tuple{UInt, UInt, Nothing}}[(pos, mon << 1, nothing)])
+      return new{CT}(parent, [pos], [mon])
     elseif coeff == -1
-      return new{CT}(parent, Union{Tuple{UInt, UInt, CT}, Tuple{UInt, UInt, Nothing}}[(pos, (mon << 1) + UInt(1), nothing)])
+      return new{CT}(parent, [pos], [xor(mon, ~UInt(1))])
     end
-    return new{CT}(parent, Union{Tuple{UInt, UInt, CT}, Tuple{UInt, UInt, Nothing}}[(pos, mon << 1, coeff)])
+    return new{CT}(parent, [pos], [mon], Dict{UInt, CT}(pos=>coeff))
   end
   
   function BinVec(parent::Field, pos::UInt, mon::UInt, ::Nothing)
     CT = elem_type(parent)
-    return new{CT}(parent, Union{Tuple{UInt, UInt, CT}, Tuple{UInt, UInt, Nothing}}[(pos, mon << 1, nothing)])
+    return new{CT}(parent, [pos], [mon])
   end
 end
 

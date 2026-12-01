@@ -20,12 +20,19 @@ end
   
 function BinVec(parent::Field, list::Vector{<:Tuple}; sort::Bool=true)
   result = BinVec(parent)
-  sizehint!(result.entries, length(list))
+  sizehint!(result.pos, length(list))
+  sizehint!(result.exponents, length(list))
   if sort
     list = sort!(list; by=first)
   end
-  for t in list
-    push!(result.entries, t)
+  if any(!isnothing(c) for (_, _, c) in list)
+    result.coeffs = Dict{UInt, elem_type(parent)}()
+  end
+  for (i, e, c) in list
+    push!(result.pos, i)
+    push!(result.exponents, e)
+    isnothing(c) && continue
+    result.coeffs[i] = c
   end
   return result
 end
@@ -33,16 +40,24 @@ end
 function BinVec(v::FreeModElem{T}) where {CT, T<:MPolyRingElem{CT}}
   kk = coefficient_ring(base_ring(parent(v)))
   res = BinVec(kk)
-  sizehint!(res.entries, length(coordinates(v)))
+  sizehint!(res.pos, length(coordinates(v)))
+  sizehint!(res.exponents, length(coordinates(v)))
   for (i, c) in coordinates(v)
     e = _encode_binary_vector(only(AbstractAlgebra.exponent_vectors(c))) << 1
     cc = only(AbstractAlgebra.coefficients(c))
     if isone(cc)
-      push!(res.entries, (i, e, nothing))
+      push!(res.pos, i)
+      push!(res.exponents, e)
     elseif cc == -1
-      push!(res.entries, (i, xor(e, ~UInt(1)), nothing))
+      push!(res.pos, i)
+      push!(res.exponents, xor(e, ~UInt(1)))
     else
-      push!(res.entries, (i, e, cc))
+      push!(res.pos, i)
+      push!(res.exponents, e)
+      if !isdefined(res, :coeffs)
+        res.coeffs = Dict{UInt, elem_type(kk)}()
+      end
+      res.coeffs[i] = cc
     end
   end
   return res
@@ -69,7 +84,7 @@ function Base.show(io::IO, bv::BinVec)
     print(io, 0)
     return
   end
-  print(io, join([_binary_vector_to_str(mon, c)*"*e_$p" for (p, mon, c) in bv.entries], " + "))
+  print(io, join([_binary_vector_to_str(mon, c)*"*e_$p" for (p, mon, c) in bv], " + "))
 end
 
 function _binary_vector_to_str(mon::UInt, ::Nothing)
@@ -97,7 +112,11 @@ end
 ### arithmetic
 function deepcopy_internal(a::BinVec{CT}, d::IdDict) where {CT}
   res = BinVec(coeff_parent(a))
-  res.entries = deepcopy_internal(a.entries, d)
+  !isdefined(a, :pos) && return res
+  res.pos = copy(a.pos)
+  res.exponents = copy(a.exponents)
+  !isdefined(a, :coeffs) && return res
+  res.coeffs = deepcopy_internal(a.coeffs, d)
   return res
 end
 
@@ -105,56 +124,79 @@ end
 # Since there are no parent-like fields here, 
 # we provide the cheaper copy.
 function copy(a::BinVec{CT}) where {CT}
-  result = BinVec(coeff_parent(a))
-  result.entries = copy(a.entries)
-  return result
+  res = BinVec(coeff_parent(a))
+  !isdefined(a, :pos) && return res
+  res.pos = copy(a.pos)
+  res.exponents = copy(a.exponents)
+  !isdefined(a, :coeffs) && error("copy constructor called on element with non-trivial coefficients")
 end
 
 # internal method which only invokes `deepcopy` if absolutely necessary
 function _copy(a::BinVec{CT}) where {CT}
-  result = BinVec(coeff_parent(a))
-  result.entries = _deepcopy.(a.entries)
-  return result
+  res = BinVec(coeff_parent(a))
+  !isdefined(a, :pos) && return res
+  res.pos = copy(a.pos)
+  res.exponents = copy(a.exponents)
+  !isdefined(a, :coeffs) && return res
+  res.coeffs = deepcopy(a.coeffs)
+  return res
 end
 
-_deepcopy(::Nothing) = nothing
-_deepcopy(a::FieldElem) = deepcopy(a)
-_deepcopy(t::Tuple{UInt, UInt, Nothing}) = (t[1], t[2], nothing)
-_deepcopy(t::Tuple{UInt, UInt, CT}) where {CT <: FieldElem} = (t[1], t[2], deepcopy(t[3]))
-
 function +(a::BinVec{CT}, b::BinVec{CT}) where {CT}
-  return addmul!(copy(a), b, UInt(0), nothing)
+  return addmul!(_copy(a), b, UInt(0), nothing)
 end
 
 function -(a::BinVec{CT}, b::BinVec{CT}) where {CT}
-  return addmul!(copy(a), b, UInt(1), nothing)
+  return addmul!(_copy(a), b, UInt(1), nothing)
 end
-
-length(a::BinVec) = length(a.entries)
 
 function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, ::Nothing) where {CT}
   result = BinVec(coeff_parent(a))
-  sizehint!(result.entries, length(a)+length(b))
-  i = 1
-  j = 1
+  result.pos = sizehint!(UInt[], length(a)+length(b))
+  result.exponents = sizehint!(UInt[], length(a)+length(b))
+  i = nothing
+  j = nothing
   while !(i>length(a) || j>length(b))
-    p, mi, ci = a.entries[i]
-    q, mj, cj = b.entries[j]
+    (p, mi, ci), _ = iterate(a, i)
+    (q, mj, cj), _ = iterate(b, j)
     if p < q
-      push!(result.entries, _deepcopy(a.entries[i]))
+      push!(result.pos, p)
+      push!(result.exponents, mi)
+      if !isnothing(ci)
+        if !isdefined(result, :coeffs)
+          result.coeffs = Dict{UInt, CT}()
+        end
+        result.coeffs[p] = ci
+      end
       i += 1
       continue
     elseif q < p
       @assert mj & ex < 2 "multiplication leads to square"
-      push!(result.entries, (q, (xor(mj, ex) & ~UInt(1)) + (mj%2 + ex%2)%2, cj))
+      mm = xor(mj, ex)
+      # xor takes care of the sign too, except for the case of +1 and +1
+      if is_zero(mj%2) && is_zero(ex%2)
+        mm &= ~UInt(1)
+      end
+      push!(result.pos, q)
+      push!(result.exponents, mm)
+      if !isnothing(cj)
+        if !isdefined(result, :coeffs)
+          result.coeffs = Dict{UInt, CT}()
+        end
+        result.coeffs[q] = cj
+      end
       j += 1
       continue
     end
     # p == q
     @assert mj & ex < 2 "multiplication leads to square"
-    mj_ex = (xor(mj, ex) & ~UInt(1)) + (mj + ex)%2
+    mj_ex = xor(mj, ex) 
+    if is_zero(mj%2) && is_zero(ex%2)
+      mj_ex &= ~UInt(1)
+    end
     tst = xor(mi, mj_ex)
     @assert tst < 2 "more than one monomial is not allowed per component"
+    # opposite signs with trivial coefficients cancel:
     if isnothing(ci) && isnothing(cj) && is_one((mi%2 + mj_ex%2)%2)
       i += 1
       j += 1
@@ -164,25 +206,51 @@ function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, ::Nothing) where {CT}
     if is_zero(new_coeff)
       # do nothing
     elseif is_one(new_coeff)
-      push!(result.entries, (q, mi & ~UInt(1), nothing))
+      push!(result.pos, q)
+      push!(result.exponents, mi & ~UInt(1))
     elseif new_coeff == -1
-      push!(result.entries, (q, (mi & ~UInt(1)) + UInt(1), nothing))
+      push!(result.pos, q)
+      push!(result.exponents, (mi & ~UInt(1)) + UInt(1))
     else
-      push!(result.entries, (q, mi & ~UInt(1), coeff_parent(a)(new_coeff)))
+      push!(result.pos, q)
+      push!(result.exponents, mi & ~UInt(1))
+      if !isdefined(result, :coeffs)
+        result.coeffs = Dict{UInt, CT}()
+      end
+      result.coeffs[q] = coeff_parent(a)(new_coeff)
     end
     i += 1
     j += 1
   end
-  while i <= length(a)
-    push!(result.entries, a.entries[i])
-    i += 1
+  if i <= length(a)
+    append!(result.pos, a.pos[i:end])
+    append!(result.exponents, a.exponents[i:end])
+    if isdefined(a, :coeffs)
+      for q in a.pos[i:end]
+        cc = get(a.coeffs, q, nothing)
+        isnothing(cc) && continue
+        if !isdefined(result, :coeffs)
+          result.coeffs = Dict{UInt, CT}()
+        end
+        result.coeffs[q] = cc
+      end
+    end
   end
-  while j <= length(b)
-    p, e, cc = b.entries[j]
-    @assert e & ex < 2 "multiplication leads to square"
-    e_ex = (xor(e, ex) & ~UInt(1)) + (e%2 + ex%2)%2
-    push!(result.entries, (p, e_ex, cc))
-    j += 1
+  if j <= length(b)
+    append!(result.pos, b.pos[j:end])
+    exps = b.exponents[j:end]
+    exps = UInt[xor(e, ex) & ~UInt(1) + (e%2 + ex%2)%2 for e in exps]
+    append!(result.exponents, exps)
+    if isdefined(b, :coeffs)
+      for q in b.pos[i:end]
+        cc = get(b.coeffs, q, nothing)
+        isnothing(cc) && continue
+        if !isdefined(result, :coeffs)
+          result.coeffs = Dict{UInt, CT}()
+        end
+        result.coeffs[q] = cc
+      end
+    end
   end
   return result
 end
@@ -1343,5 +1411,33 @@ function check_syzygies(s::Vector{BinVec{CT}}, g::Vector{BinVec{CT}}) where {CT}
     is_zero(res) || error("$k-th element is not a syzygy")
   end
   return true
+end
+
+function Base.iterate(bv::BinVec, state::Nothing=nothing)
+  if !isdefined(bv, :pos) || is_empty(bv.pos)
+    return nothing
+  end
+  if !isdefined(bv, :coeffs)
+    return (first(bv.pos), first(bv.exponents), nothing), 1
+  end
+  k = first(bv.pos)
+  return (k, first(bv.exponents), get(bv.coeffs, k, nothing)), 1
+end
+
+function Base.iterate(bv::BinVec, state::Int)
+  ind = state + 1
+  if !isdefined(bv, :pos) || is_empty(bv.pos) || length(bv.pos) < ind
+    return nothing
+  end
+  if !isdefined(bv, :coeffs)
+    return (bv.pos[ind], bv.exponents[ind], nothing), ind
+  end
+  k = bv.pos[ind]
+  return (k, bv.exponents[ind], get(bv.coeffs, k, nothing)), ind
+end
+
+function length(a::BinVec)
+  !isdefined(a, :pos) && return 0
+  return length(a.pos)
 end
 
