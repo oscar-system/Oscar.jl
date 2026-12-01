@@ -3,7 +3,7 @@ coeff_parent(bv::BinVec{CT}) where {CT} = bv.parent::parent_type(CT)
 
 ### Constructors
 function BinVec(pos::UInt, mon::UInt, coeff::CT) where {CT <: FieldElem}
-  return BinVec{CT}(parent(coeff), Union{Tuple{UInt, UInt, CT}, Tuple{UInt, UInt, Nothing}}[(pos, mon << 1, coeff)])
+  return BinVec{CT}(parent(coeff), Union{Tuple{UInt, UInt, CT}, Tuple{UInt, UInt, Nothing}}[(pos, mon, coeff)])
 end
   
 function BinVec(pos::UInt, mon::UInt, ::Nothing)
@@ -131,7 +131,9 @@ function copy(a::BinVec{CT}) where {CT}
   !isdefined(a, :coeffs) && error("copy constructor called on element with non-trivial coefficients")
 end
 
-# internal method which only invokes `deepcopy` if absolutely necessary
+# Internal method which only invokes `deepcopy` if absolutely necessary.
+# This is crucial for speed since otherwise the initialization of the `IdDict` 
+# in `deepcopy` significantly slows down arithmetic.
 function _copy(a::BinVec{CT}) where {CT}
   res = BinVec(coeff_parent(a))
   !isdefined(a, :pos) && return res
@@ -150,6 +152,7 @@ function -(a::BinVec{CT}, b::BinVec{CT}) where {CT}
   return addmul!(_copy(a), b, UInt(1), nothing)
 end
 
+# compute a + ex * b, interpreting `ex` as a signed monomial with binary exponent vector
 function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, ::Nothing) where {CT}
   result = BinVec(coeff_parent(a))
   result.pos = sizehint!(UInt[], length(a)+length(b))
@@ -236,20 +239,6 @@ function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, ::Nothing) where {CT}
       result.coeffs[p] = cc
     end
   end
-# if i <= length(a)
-#   append!(result.pos, a.pos[i:end])
-#   append!(result.exponents, a.exponents[i:end])
-#   if isdefined(a, :coeffs)
-#     for q in a.pos[i:end]
-#       cc = get(a.coeffs, q, nothing)
-#       isnothing(cc) && continue
-#       if !isdefined(result, :coeffs)
-#         result.coeffs = Dict{UInt, CT}()
-#       end
-#       result.coeffs[q] = cc
-#     end
-#   end
-# end
   for jj in j:length(b)
     p = b.pos[jj]
     push!(result.pos, p)
@@ -264,33 +253,10 @@ function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, ::Nothing) where {CT}
       result.coeffs[p] = cc
     end
   end
-
- # if j <= length(b)
-##   @show "into appendix"
-##   @show result
-##   @show Int.(b.pos[j:end])
-##   @show [digits(a; base=2) for a in b.exponents[j:end]]
-##   if isdefined(b, :coeffs)
-##     @show [Int(p)=>b.coeffs[p] for p in b.pos[j:end] if haskey(b.coeffs, p)]
-##   end
- #   append!(result.pos, b.pos[j:end])
- #   exps = b.exponents[j:end]
- #   exps = UInt[xor(e, ex) & ~UInt(1) + (e%2 + ex%2)%2 for e in exps]
- #   append!(result.exponents, exps)
- #   if isdefined(b, :coeffs)
- #     for q in b.pos[j:end]
- #       cc = get(b.coeffs, q, nothing)
- #       isnothing(cc) && continue
- #       if !isdefined(result, :coeffs)
- #         result.coeffs = Dict{UInt, CT}()
- #       end
- #       result.coeffs[q] = cc
- #     end
- #   end
- # end
   return result
 end
 
+# compute a + c * ex * b, interpreting `ex` as a signed monomial with binary exponent vector
 function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, c::CT) where {CT}
   isone(c) && return addmul!(a, b, ex, nothing)
   c == -1 && return addmul!(a, b, xor(ex, UInt(1)), nothing)
@@ -368,34 +334,32 @@ function addmul!(a::BinVec{CT}, b::BinVec{CT}, ex::UInt, c::CT) where {CT}
     i += 1
     j += 1
   end
-  if i <= length(a)
-    append!(result.pos, a.pos[i:end])
-    append!(result.exponents, a.exponents[i:end])
+  # One of the two elements is exhausted. Carry over the rest.
+  for ii in i:length(a)
+    p = a.pos[ii]
+    push!(result.pos, p)
+    push!(result.exponents, a.exponents[ii])
     if isdefined(a, :coeffs)
-      for q in a.pos[i:end]
-        cc = get(a.coeffs, q, nothing)
-        isnothing(cc) && continue
-        if !isdefined(result, :coeffs)
-          result.coeffs = Dict{UInt, CT}()
-        end
-        result.coeffs[q] = cc
+      cc = get(a.coeffs, p, nothing)
+      isnothing(cc) && continue
+      if !isdefined(result, :coeffs)
+        result.coeffs = Dict{UInt, CT}()
       end
+      result.coeffs[p] = cc
     end
   end
-  if j <= length(b)
-    append!(result.pos, b.pos[j:end])
-    exps = b.exponents[j:end]
-    exps = UInt[xor(e, ex) & ~UInt(1) + (e%2 + ex%2)%2 for e in exps]
-    append!(result.exponents, exps)
+  for jj in j:length(b)
+    p = b.pos[jj]
+    push!(result.pos, p)
+    e = b.exponents[jj]
+    push!(result.exponents, xor(e, ex) & ~UInt(1) + (e%2 + ex%2)%2)
     if isdefined(b, :coeffs)
-      for q in b.pos[i:end]
-        cc = _mul(get(b.coeffs, q, nothing), c)
-        isnothing(cc) && continue
-        if !isdefined(result, :coeffs)
-          result.coeffs = Dict{UInt, CT}()
-        end
-        result.coeffs[q] = cc
+      cc = _mul(get(b.coeffs, p, nothing), c)
+      isnothing(cc) && continue
+      if !isdefined(result, :coeffs)
+        result.coeffs = Dict{UInt, CT}()
       end
+      result.coeffs[p] = cc
     end
   end
   return result
@@ -441,6 +405,12 @@ _mul(c, ::Nothing) = c
 _mul(::Nothing, c) = c
 _mul(a, b) = a*b
 
+# same for division
+_div(::Nothing, ::Nothing) = nothing
+_div(a, ::Nothing) = a
+_div(::Nothing, b) = b
+_div(a, b) = divexact(a, b)
+
 function Base.:(==)(a::BinVec, b::BinVec)
   length(a) != length(b) && return false
   for (aa, bb) in zip(a, b)
@@ -453,6 +423,9 @@ function Base.:(==)(a::BinVec, b::BinVec)
   return true
 end
 
+# Another lookup table for comparing coefficients. 
+# The problem is the ambiguity with the signs, which can be pushed to either 
+# the signed exponent vector, or, if present, the coefficient. 
 _cmp_coeff(::Type{Val{UInt(0)}}, c, ::Type{Val{UInt(0)}}, d) = c == d
 _cmp_coeff(::Type{Val{UInt(1)}}, c, ::Type{Val{UInt(0)}}, d) = is_zero(c + d)
 _cmp_coeff(::Type{Val{UInt(0)}}, c, ::Type{Val{UInt(1)}}, d) = is_zero(c + d)
@@ -484,7 +457,7 @@ _hash_helper(p::UInt, e::UInt, ::Nothing) = (p, e)
 _hash_helper(p::UInt, e::UInt, c) = (p, ~UInt(1) & e, (-1)^(e%2)*c)
 
 # Usual multiplication uses coercion. Only unsigned integers are treated as 
-# signed exponent vectors. 
+# signed monomials with binary exponent vectors. 
 function _mul!(e::UInt, a::BinVec)
   is_zero(a) && return a
   for (k, mon) in enumerate(a.exponents)
@@ -494,6 +467,7 @@ function _mul!(e::UInt, a::BinVec)
   return a
 end
 
+# coercion default
 function _mul!(c, a::BinVec)
   return _mul!(coeff_parent(a)(c), a)
 end
@@ -506,6 +480,7 @@ end
 function _mul!(c::FieldElem, a::BinVec)
   @assert parent(c) === coeff_parent(a) "wrong parent"
   is_one(c) && return a
+  is_zero(c) && return BinVec(coeff_parent(a))
   c == -1 && return _mul!(UInt(1), a)
   for (k, (p, e, d)) in enumerate(a)
     nc = _mul(c, d)
@@ -538,10 +513,6 @@ function *(e, a::BinVec)
   return _mul!(e, _copy(a))
 end
 
-function *(e::UInt, a::BinVec)
-  return _mul!(e, _copy(a))
-end
-
 function -(a::BinVec)
   return _mul!(UInt(1), _copy(a))
 end
@@ -556,7 +527,7 @@ is_zero(a::BinVec) = !isdefined(a, :pos) || is_empty(a.pos)
 
 # Some useful functionality which implicitly treats a UInt as a
 # monomial in our sense. 
-_binary_vector_lcm(a::UInt, b::UInt) = (a | b) & ~UInt(1) #((a >> 1) | (b >> 1)) << 1 
+_binary_vector_lcm(a::UInt, b::UInt) = (a | b) & ~UInt(1)
 
 function _binary_vector_divides(a::UInt, b::UInt)
   # a: 1100
@@ -581,9 +552,6 @@ end
 function groebner_basis!(gens::Vector{BinVec{CT}}) where {CT}
   gens = interreduce!(gens)
   pairs_todo = [(i, j) for i in 1:length(gens)-1 for j in i+1:length(gens)]
-  # two variables for debugging
-  counter = 0
-  nonzero_reductions = 0
   while !isempty(pairs_todo)
     counter += 1
     i, j = pop!(pairs_todo)
@@ -606,7 +574,6 @@ function groebner_basis!(gens::Vector{BinVec{CT}}) where {CT}
     append!(pairs_todo, [(i, n+1) for (i, g) in enumerate(gens) if first(lead(g)) == qq])
     push!(gens, g)
   end
-  #@show counter, nonzero_reductions
   return gens
 end
 
@@ -627,7 +594,6 @@ end
 
 # Reduce all terms in `a` by `b`.
 function reduce_with_report!(a::BinVec, b::BinVec)
-  #@show "reducing by $b"
   is_zero(b) && return false, a
   is_zero(a) && return false, a
   p, mon, cb = lead(b)
@@ -657,21 +623,13 @@ function reduce_with_report!(a::BinVec, b::BinVec)
   end
   q, e, ca = a[up]
   q != p && return false, a # no overlap and hence no cancellation
-  #@show "reducing component $p"
-  #@show digits(e; base=2)
-  #@show digits(mon; base=2)
   success, fac = _binary_vector_divides(e, mon)
-  #@show success
-  #@show digits(fac; base=2)
   !success && return false, a
-  #@show a
-  #@show xor(fac, UInt(1))*(_div(ca, cb)*b)
-  a = addmul!(a, b, xor(fac, UInt(1)), _div(ca, cb)) # addmul!(a, xor(fac, UInt(1))*b, _div(ca, cb))
+  a = addmul!(a, b, xor(fac, UInt(1)), _div(ca, cb))
   return true, a
 end
 
 function reduce!(a::BinVec, b::BinVec)
-  #@show "reducing by $b"
   is_zero(b) && return a
   is_zero(a) && return a
   p, mon, cb = lead(b)
@@ -701,23 +659,11 @@ function reduce!(a::BinVec, b::BinVec)
   end
   q, e, ca = a[up]
   q != p && return a # no overlap and hence no cancellation
-  #@show "reducing component $p"
-  #@show digits(e; base=2)
-  #@show digits(mon; base=2)
   success, fac = _binary_vector_divides(e, mon)
-  #@show success
-  #@show digits(fac; base=2)
   !success && return a
-  #@show a
-  #@show xor(fac, UInt(1))*(_div(ca, cb)*b)
-  a = addmul!(a, b, xor(fac, UInt(1)), _div(ca, cb)) # addmul!(a, xor(fac, UInt(1))*b, _div(ca, cb))
+  a = addmul!(a, b, xor(fac, UInt(1)), _div(ca, cb))
   return a
 end
-
-_div(::Nothing, ::Nothing) = nothing
-_div(a, ::Nothing) = a
-_div(::Nothing, b) = b
-_div(a, b) = divexact(a, b)
 
 # Compute an interreduced generating set.
 # Caution! This is not really the case here, because the 
@@ -727,18 +673,22 @@ _div(a, b) = divexact(a, b)
 # the order of the reduction, as would be desirable, 
 # leaves the scope of the available arithmetic here by 
 # introducing monomials with quadratic terms.
+# 
+# The flag `pull_factors` can be used to check for every 
+# new generator, whether it factors as a monomial times another 
+# module element. When computing syzygies, for instance, it is 
+# clear that the remaining module element is also a syzygy and 
+# we then add that element to our list of generators instead of 
+# the product. 
 function interreduce!(gens::Vector{BinVec{CT}}; pull_factors::Bool=false) where {CT}
   result = sizehint!(Vector{BinVec{CT}}(), size(gens))
   for (k, v) in enumerate(gens)
-    #@show "reducing $k-th generator $v by $(sum(!is_zero(x) for x in result; init=0)) elements"
     v = reduce!(v, result)
-    #@show "done with reduction of $k-th generator"
     is_zero(v) && continue
     if pull_factors
       v = pull_factors!(v)
     end
     for (ind, g) in enumerate(result)
-      #@show "reducing $ind-th element of result $g"
       result[ind] = reduce!(g, v)
     end
     #result = filter!(!is_zero, result) # turns out to be better postponed until the end, because it triggers massive reallocations.
@@ -749,7 +699,6 @@ function interreduce!(gens::Vector{BinVec{CT}}; pull_factors::Bool=false) where 
 end
 
 function pull_factors!(v::BinVec{CT}) where {CT}
-  #@show "before: $v"
   ee = ~UInt(0)
   for (_, e, _) in v
     ee &= e
@@ -762,49 +711,12 @@ function pull_factors!(v::BinVec{CT}) where {CT}
   return v
 end
 
-# Experimental version of interreduction by bisection which is still buggy.
-function interreduce!(gens::Vector{BinVec}, lower::Int, upper::Int)
-  upper == lower && return is_zero(gens[upper]) ? Int[] : [upper]
-  mid = div(upper + lower, 2)
-  a = interreduce!(gens, lower, mid)
-  b = interreduce!(gens, mid+1, upper)
-  result = sizehint!(Int[], length(a) + length(b))
-  a_sub = sizehint!(Int[], length(a))
-  #ga = gens[a]
-  #gb = gens[b]
-  for i in a
-    f = gens[i]
-    for j in b
-      f = reduce!(f, gens[j])
-      is_zero(f) && break
-    end
-    #f = reduce!(gens[i], gb)
-    is_zero(f) && continue
-    gens[i] = f
-    push!(result, i)
-    push!(a_sub, i)
-  end
-  for j in b
-    f = gens[j]
-    for i in a_sub # we need to compare only against non-zero elements 
-      f = reduce!(f, gens[i])
-      is_zero(f) && break
-    end
-    #f = reduce!(gens[j], ga)
-    is_zero(f) && continue
-    gens[j] = f
-    push!(result, j)
-  end
-  return result
-end
-
 # Compute a generating set for the syzygies of a given vector.
 # This is a straightforward implementation of the iteration step 
 # in the Schreyer resolution. In particular, it is assumed that 
 # the input is a Groebner basis!
 function _syzygies(gens::Vector{BinVec{CT}}) where {CT}
   result = BinVec{CT}[]
-  #@assert all(isone(length(g)) for g in gens)
   for (i, v) in enumerate(gens)
     p, m, cv = lead(v)
     for j in i+1:length(gens)
@@ -911,28 +823,21 @@ function resolution!(g::Vector{BinVec{CT}};
     is_minimal::Bool=false, is_sorted::Bool=false, is_normalized::Bool=false,
     upper_bound::Union{AbstractAlgebra.PosInf, Int}=AbstractAlgebra.PosInf()
   ) where {CT}
-  #@show "resolution! 1"
   if !is_normalized
     g = normalize!(g)
   end
-  #@show "resolution! 2"
   if !is_minimal
     g = interreduce!(g)
   end
-  #@show "resolution! 3"
-  #@show [first(lead(v)) for v in g]
   if !is_sorted
     g = sort!(g; lt=_lt_rev_pos)
   end
-  #@show [first(lead(v)) for v in g]
   result = Vector{BinVec{CT}}[g]
   is_empty(g) && return result
   kk = coeff_parent(first(g))
   # outer loop iterating over the homological index of the resolution
   while !isempty(last(result)) && length(result) <= upper_bound
-    #@show length(result)
     vd = last(result)
-    #@show length(vd)
     # We create a dictionary which records at which indices 
     # the position of the leading term jumps. 
     # The elements come in ordered. This allows more speedy 
@@ -958,16 +863,13 @@ function resolution!(g::Vector{BinVec{CT}};
       # basis for the syzygies of this monomial ideal. 
       leads = [e]
       # we ignore non-trivial coefficients for leading ideals
-      lleads = [BinVec(kk, p, e)]
       for i in (init+2):length(vd)
         q, e, _ = lead(vd[i])
         q > p && break
         push!(leads, e)
-        push!(lleads, BinVec(kk, q, e))
       end
       @assert init+1 == lookup[p]
-      #min_pairs = minimal_pairs(lleads) # TODO: This step can be improved!
-      min_pairs = minimal_pairs(leads) # Fast version
+      min_pairs = minimal_pairs(leads)
       # Now we go through all the found minimal syzygies and 
       # expand the full tails, to arrive at a Schreyer resolution step. 
       for (i, j, ee) in min_pairs
@@ -1019,170 +921,27 @@ function resolution!(g::Vector{BinVec{CT}};
       end
       init += length(leads)
     end
-    #@show [Int(first(lead(v))) for v in next]
     # sorting gives speedup and leads to fewer syzygies
     next = sort!(next; lt=_lt_rev_pos)
-    #@show [Int(first(lead(v))) for v in next]
     push!(result, next)
   end
   return result
-end
-
-function _parallel_syz(g::Vector{BinVec})
-  chunks_starts = Int[]
-  q = 0
-  lookup_dict = Dict{Int, Int}()
-  for (k, v) in enumerate(g)
-    p, _ = lead(v)
-    p == q && continue
-    @assert p > q "module elements come in in the wrong order"
-    push!(chunks_starts, k)
-    lookup_dict[p] = k
-    q = p
-  end
-  chunk_syzs = Vector{BinVec}[]
-# for ind in chunks_starts
-#   chunk_syz = _expand_leading_syzygies(g; lookup_dict, start=ind)
-#   push!(chunk_syzs, chunk_syz)
-# end
-# helper(x) = _expand_leading_syzygies(g, x; lookup_dict)
-# d = div(length(chunks_starts), 5)
-# sections = [chunks_starts[k*d+1:(k+1)*d] for k in 0:4]
-# push!(sections, chunks_starts[(5*d+1):end])
-# chunk_syzs = map(helper, sections)
-  helper(x) = _expand_leading_syzygies(g; lookup_dict, start=x)
-  chunk_syzs = map(helper, chunks_starts)
-
-  result = BinVec[]
-  offset = 0
-# for (k, chunk) in enumerate(chunks)
-#   @show k
-#   for v in chunk
-#     @show v
-#   end
-# end
-# @show length.(chunks)
-  #@show length(chunk_syzs)
-  for (k, chunk) in enumerate(chunk_syzs)
-    append!(result, chunk) #shift!(chunk, UInt(length(g) - length(chunks[k]))))
-  end
-  return result
-end
-
-function shift!(a::BinVec, offset::UInt)
-  a.pos .+= offset
-  return a
-end
-
-function shift!(g::Vector{BinVec}, offset::UInt)
-  for v in g
-    shift!(v, offset)
-  end
-  return g
-end
-
-function _lookup_dict(g::Vector{BinVec})
-  lookup = Dict{Int, Int}()
-  q = 0
-  for (k, v) in enumerate(g)
-    p, _ = lead(v)
-    p == q && continue
-    @assert p > q "module elements come in in the wrong order"
-    lookup[p] = k
-    q = p
-  end
-  return lookup
-end
-
-function _expand_leading_syzygies(
-    g::Vector{BinVec}, start_vals::Vector{Int};
-    lookup_dict::Dict{Int, Int}=_lookup_dict,
-  )
-  return reduce(vcat, [_expand_leading_syzygies(g; lookup_dict, start=x) for x in start_vals])
-end
-
-function _expand_leading_syzygies(
-    g::Vector{BinVec}; 
-    lookup_dict::Dict{Int, Int}=_lookup_dict,
-    start::Int=1
-  )
-  offset = start - 1
-  is_empty(g) && return BinVec[]
-
-  v = g[start]
-  p, e = lead(v)
-  leads = BinVec[]
-  for i in start:length(g)
-    v = g[i]
-    q, m = lead(v)
-    q > p && break
-    push!(leads, BinVec([(UInt(1), m)]))
-  end
-  fin = length(leads) - 1
-  min_pairs = minimal_pairs(leads)
-  result = BinVec[]
-  for (i, j, ee) in min_pairs
-    a = g[i+offset]
-    b = g[j+offset]
-    pp, e = lead(a)
-    qq, f = lead(b)
-    @assert pp == qq
-    # form the s-polynomial
-    s = _binary_vector_div(ee, e)
-    t = _binary_vector_div(ee, f)
-    t = xor(t, 1) # put a negative sign on t
-    rem = addmul!(s*a, b, t)
-    @assert is_zero(rem) || first(lead(rem)) > pp
-    new_syz = BinVec([(UInt(i+offset), s), (UInt(j+offset), t)])
-    sizehint!(new_syz.entries, length(rem))
-    # tail reduction
-    old_lead = (UInt(0), UInt(0))
-    while !is_zero(rem)
-      pp, mm = lead(rem)
-      (pp, mm) == old_lead && error("no cancellation happened")
-      ind = lookup_dict[pp] # This is where we benefit from the lookup table!
-      isnothing(ind) && error("non-trivial term in remainder, but nothing to cancel it")
-      for k in ind:length(g)
-        w = g[k]
-        q, nn = lead(w)
-        q > pp && break # nothing to cancel here
-        success, c = _binary_vector_divides(mm, nn)
-        !success && continue
-        c = xor(c, 1) # change sign of c
-        rem = addmul!(rem, w, c)
-        push!(new_syz.entries, (UInt(k), c))
-        break
-      end
-      old_lead = (pp, mm)
-    end
-    @assert is_zero(rem) "remainder is not zero"
-    push!(result, new_syz)
-  end
-  return sort!(result; lt=_lt_rev_pos)
 end
 
 # Compute a list of pairs `(i, j)` of indices which 
 # give a small Groebner basis for the syzygies. 
 function minimal_pairs(v::Vector{BinVec{CT}}) where {CT}
   s = interreduce!(_syzygies(v); pull_factors=true)
-  #@show check_syzygies(s, v)
-  #@show s
   result = sizehint!(Tuple{Int, Int, UInt}[], div(length(v)^2, 2))
   for (ind, ss) in enumerate(s)
-    #@show ind, ss
     @assert length(ss) == 2
     i, a, ca = ss[1]
     j, b, cb = ss[2]
-    #@show digits(a; base=2)
-    #@show digits(b; base=2)
     @assert isnothing(ca) && isnothing(cb)
     _, e, ci = lead(v[i])
     _, f, cj = lead(v[j])
-    #@show digits(e; base=2)
-    #@show digits(f; base=2)
     @assert isnothing(ci) && isnothing(cj)
     ee = _binary_vector_lcm(e, f)
-    #@show digits(ee; base=2)
     success, q = _binary_vector_divides(ee, a)
     @assert success && xor(e, q) < 2 "lcm error"
     success, q = _binary_vector_divides(ee, b)
@@ -1197,18 +956,23 @@ end
 # generators for the syzygy module. 
 # 
 # We use the following Lemma. Suppose g = ⟨f₁,…,fᵣ⟩ and 
-# sᵢⱼ = xᵅ⋅eᵢ- xᵝ⋅eⱼ is the syzygy for lcm(fᵢ, fⱼ) with i < j. 
-# Then sᵢⱼ is a minimal generator of the syzygy module if and 
-# only if for every i < k, k != j we have that xᵅ is not divisible 
-# by xᵞ, the monomial in the leading term of sᵢₖ. 
+# sᵢⱼ = xᵅ⋅eᵢ- xᵝ⋅eⱼ is the syzygy for lcm(fᵢ, fⱼ) with i < j, 
+# i.e. xᵅ⋅fᵢ = xᵝ⋅fⱼ = lcm(fᵢ, fⱼ). 
 #
-# proof: The elements sᵢⱼ generate the syzygy module and the set 
-# of minimal generators is unique. 
+# Then sᵢⱼ is not a minimal generator of the syzygy module if there 
+# exists k > i with k != j such that sᵢₖ = xᵞ⋅eᵢ - xᵟ⋅eₖ and xᵞ divides xᵅ;
+# for in that case we could write 
+#
+#   sᵢⱼ - xᵅ⁻ᵞ⋅sᵢₖ = h₁ ⋅ eⱼ + h₂ ⋅ eₖ
+#
+# for monomials h₁ and h₂. Since this is a syzygy, the right hand side 
+# must be divisible by sⱼₖ and thus we can express sᵢⱼ by other syzygies.
+# 
+# The implementation below tracks such dependencies and selects specific 
+# syzygies for survival in a minimal generating system. 
 function minimal_pairs(gg::Vector{UInt})
   n = length(gg)
   g = UInt[x & ~UInt(1) for x in gg] # Discard the sign bits
-  #lcms = UInt[a|b for a in g, b in g]
-  #alphas = UInt[xor(lcms[k, i], g[i]) for k in 1:n, i in 1:n]
   result = sizehint!(Tuple{Int, Int, UInt}[], div(n^2, 2))
   # we iterate over all the pairs and gather the minimal ones
   buckets = Dict{UInt, Vector{Int}}()
@@ -1247,14 +1011,11 @@ function minimal_pairs(gg::Vector{UInt})
     end
     for (k, alpha) in enumerate(unique_alphas)
       !(alpha in keys(buckets)) && continue
-      #@show k, digits(alpha; base=2), buckets[alpha]
       for (l, beta) in enumerate(unique_alphas)
         l == k && continue
         !(beta in keys(buckets)) && continue
-        #@show l, digits(beta; base=2), buckets[beta]
         alpha == beta && error("double key found")
         success, q = _binary_vector_divides(alpha, beta)
-        #@show success
         if success 
           delete!(buckets, alpha)
           break;
@@ -1262,246 +1023,11 @@ function minimal_pairs(gg::Vector{UInt})
       end
     end
     for (alpha, alpha_inds) in buckets
-      #@show Int(alpha), alpha_inds
       j = minimum(alpha_inds)
       push!(result, (i, j, gg[i]|gg[j]))
     end
   end
   return result
-
-  lcms = Union{UInt, Nothing}[a | b for a in g, b in g]
-  buckets = sizehint!(Vector{Tuple{UInt, UInt, Int}}[], n) # raw syzygies to be reduced
-  # we apply the chain criterion: If (i, j) produces an lcm which is divisible by k, 
-  # then (i, k) and (j, k) can be used instead of (i, j)
-  for i in 1:(n-1)
-    m = g[i]
-    for j in (i+1):n
-      n = g[j]
-      e = m | n
-      any(first(_binary_vector_divides(e, g[k])) for k in (i+1):(j-1)) && continue
-      cof_m = xor(m, e) # cofactors; come with a minus sign!
-      cof_n = xor(n, e)
-      push!(buckets[i], (xor(cof_m, UInt(1)), cof_n, j))
-    end
-  end
-  for i in 1:n
-    bucket = buckets[i]
-    new_bucket = sizehint!(Tuple{UInt, UInt, Int}[], length(bucket))
-    for (k, (cm, cn, j)) in enumerate(bucket)
-      for (l, (d, e, p)) in enumerate(new_bucket)
-        success, q = _binary_vector_divides(cm, d)
-        if success
-        end
-      end
-      ind = findfirst(first(_binary_vector_divides(cm, d)) for (d, _, _) in new_bucket)
-    end
-  end
-
-#     cancel = false
-#     for s in 1:(i-1)
-#       for t in (s+1):n
-#         f = lcms[s, t]
-#         isnothing(f) && continue
-#         if first(_binary_vector_divides(f, e))
-#           lcms[i, j] = nothing
-#           cancel = true
-#           break
-#         elseif first(_binary_vector_divides(e, f))
-#           lcms[s, t] = nothing
-#         end
-#       end
-#       cancel && break
-#     end
-#   end
-# end
-  result = Tuple{Int, Int, UInt}[]
-  for i in 1:(n-1)
-    append!(result, [(i, j+i, e) for (j, e) in enumerate(lcms[i, (i+1):end]) if !isnothing(e)])
-  end
-  return result
-end
-
-# Convert a list of lists of generators of submodules into an 
-# honest complex over a given polynomial ring in Oscar.
-function _to_resolution(phis::Vector{Vector{BinVec}}, R::MPolyRing)
-  F = FreeMod(R, 1)
-  maps = FreeModuleHom[]
-  for phi in phis
-    m = length(phi)
-    G = FreeMod(R, m)
-    push!(maps, hom(G, F, F.(phi)))
-    F = G
-  end
-  return SimpleComplexWrapper(ComplexOfMorphisms(reverse(maps); check=false))
-end
-
-function degrees_of_generators(res::SquarefreeMonomialResolution, i::Int)
-  @assert i >= -1 "index out of bounds"
-  if !isdefined(res, :degs)
-    res.degs = Vector{UInt}[[UInt(0)]]
-  end
-  length(res.degs) > i+1 && return res.degs[i+2]
-  length(res.degs) <= i && degrees_of_generators(res, i-1) # fill the cache
-  prev_degs = last(res.degs)
-  bvs = images_of_generators(res, i)
-  degs = sizehint!(UInt[], length(bvs))
-  for v in bvs
-    p, e = lead(v)
-    push!(degs, prev_degs[p] | (e >> 1))
-  end
-  push!(res.degs, degs)
-  return degs
-end
-
-function images_of_generators(res::SquarefreeMonomialResolution{T, CT}, i::Int) where {T, CT}
-  @assert i >= 0 "index out of bounds"
-  if !isdefined(res, :res)
-    res.res = Vector{BinVec{CT}}[interreduce!(BinVec.(gens(res.I)))]
-  end
-  length(res.res) > i && return res.res[i+1]
-  length(res.res) < i && images_of_generators(res, i-1) # fill the cache
-  bvs = last(res.res)
-  r = resolution!(bvs; is_sorted=true, is_minimal=true, is_normalized=true, upper_bound=1)
-  push!(res.res, last(r))
-  return last(res.res)
-end
-
-function graded_part(res::SquarefreeMonomialResolution, p::Int, i::Int)
-  return graded_part(res, UInt(p), i)
-end
-
-function graded_part(res::SquarefreeMonomialResolution, d::Vector{Int}, i::Int)
-  @assert all(0<=k<=1 for k in d) && length(d) == ngens(base_ring(res.I))
-  return graded_part(res, sum(1 << (k-1) for k in d; init=0), i)
-end
-
-function graded_part(res::SquarefreeMonomialResolution, p::UInt, i::Int)
-  @assert i >= 0 "index out of bounds"
-  if !isdefined(res, :graded_parts)
-    res.graded_parts = Dict{Int, Dict}()
-  end
-  part_dict = get!(res.graded_parts, p) do
-    Dict{Int, MatrixElem}()
-  end
-  return get!(part_dict, i) do
-    #dom_degs = degrees_of_generators(res, i)
-    #cod_degs = degrees_of_generators(res, i-1)
-    dom_inds = get(deg_buckets(res, i), p) do
-      Int[]
-    end #findall(==(p), dom_degs)
-    cod_inds = get(deg_buckets(res, i-1), p) do
-      Int[]
-    end #findall(==(p), cod_degs)
-    kk = coefficient_ring(res)
-    m = length(dom_inds)
-    n = length(cod_inds)
-    result = zero(matrix_space(kk, m, n))
-    img_gens = images_of_generators(res, i)
-    for i in 1:m
-      v = img_gens[dom_inds[i]]
-      for j in 1:n
-        q = cod_inds[j]
-        ind = findfirst(==(q), v.pos)
-        isnothing(ind) && continue
-        _, e, c = v[ind]
-        if isnothing(c)
-          result[i, j] = is_one(e%2) ? -one(kk) : one(kk)
-        else
-          result[i, j] = is_one(e%2) ? -c : c
-        end
-      end
-    end
-    result
-  end
-end
-
-function betti_number(res::SquarefreeMonomialResolution, i::Int, d::Vector{Int})
-  @assert all(0<=k<=1 for k in d) && length(d) == ngens(base_ring(res.I))
-  return betti_number(res, i, sum(1 << (k-1) for k in d; init=0))
-end
-
-function betti_number(res::SquarefreeMonomialResolution, i::Int, p::Int)
-  return betti_number(res, i, UInt(p))
-end
-
-function betti_number(res::SquarefreeMonomialResolution, i::Int, p::UInt)
-  if !isdefined(res, :betti_numbers)
-    res.betti_numbers = Dict{Tuple{Int, UInt}, Int}()
-  end
-  return get!(res.betti_numbers, (i, p)) do
-    in_mat = graded_part(res, p, i+1)
-    out_mat = i >= 0 ? graded_part(res, p, i) : zero(matrix_space(base_ring(in_mat), ncols(in_mat), 0))
-    @assert ncols(in_mat) == nrows(out_mat)
-    ncols(in_mat) - rank(in_mat) - rank(out_mat)
-  end
-end
-
-function betti_numbers(res::SquarefreeMonomialResolution, i::Int)
-  return Dict{UInt, Int}(p=>betti_number(res, i, p) for p in degrees_of_generators(res, i))
-end
-
-function deg_buckets(res::SquarefreeMonomialResolution, i::Int)
-  if !isdefined(res, :deg_buckets)
-    res.deg_buckets = Dict{Int, Dict}()
-  end
-  return get!(res.deg_buckets, i) do
-    buckets = Dict{UInt, Vector{Int}}()
-    for (k, e) in enumerate(degrees_of_generators(res, i))
-      lst = get!(buckets, e) do
-        Int[]
-      end
-      push!(lst, k)
-    end
-    buckets
-  end
-end
-
-@attr MPolyIdeal function alexander_dual_of_irrelevant_ideal(X::NormalToricVariety)
-  I = irrelevant_ideal(X)
-  S = cox_ring(X)
-  return ideal([f for f in gens(quotient(ideal([x^2 for x in gens(S)]), I)) if is_squarefree(f)])
-end
-
-@attr SquarefreeMonomialResolution function resolution_of_alexander_dual_of_irrelevant_ideal(X::NormalToricVariety)
-  return SquarefreeMonomialResolution(alexander_dual_of_irrelevant_ideal(X))
-end
-
-@doc raw"""
-    cohomology_support_set(X::NormalToricVariety, i::Int)
-
-Compute the "support set" in cohomological degree `i` for `X` in the 
-sense of [EisenbudMustataStillman2000](@cite), Corollary 1.2 (c). 
-
-For an integer `i` this returns a list of unsigned integers `p`, so that 
-`p`, read as a bit vector, indicates that there is non-trivial cohomology 
-supported in the orthant with signature `p`.
-"""
-function cohomology_support_set(X::NormalToricVariety, i::Int)
-  @assert is_complete(X) "variety needs to be complete"
-  supp_dict = get_attribute!(X, :cohomology_support_dict) do
-    # This implements Corollary 1.2 (c) from Eisenbud, Mustata, Stillman: Cohomology On Toric Varieties and Local Cohomology With Monomial Supports
-    dict = Dict{Int, Vector{UInt}}()
-    # there is no need to cache the whole resolution, once the support sets have been computed
-    res = SquarefreeMonomialResolution(alexander_dual_of_irrelevant_ideal(X))
-    result = UInt[]
-    for j in 1:ngens(cox_ring(X))
-      for (p, r) in betti_numbers(res, j-1)
-        is_zero(r) && continue
-        l = sum(digits(p; base=2); init=0)
-        ii = l - j
-        lst = get!(dict, ii) do
-          UInt[]
-        end
-        push!(lst, p)
-      end
-    end
-    # extra care must be taken for degree zero because of the difference of local cohomology and sheaf cohomology
-    push!(get!(dict, 0, Int[]), UInt(0))
-    dict
-  end
-  return get!(supp_dict, i) do
-    UInt[]
-  end
 end
 
 function normalize!(g::Vector{BinVec{CT}}) where {CT}
@@ -1517,10 +1043,8 @@ coefficient_ring(res::SquarefreeMonomialResolution) = coefficient_ring(base_ring
 
 function check_syzygies(s::Vector{BinVec{CT}}, g::Vector{BinVec{CT}}) where {CT}
   for (k, syz) in enumerate(s)
-    #@show k, syz
     res = BinVec(coeff_parent(syz))
     for (i, e, c) in syz
-      #@show g[i]
       res = addmul!(res, g[i], e, c)
     end
     is_zero(res) || error("$k-th element is not a syzygy")
@@ -1581,5 +1105,202 @@ function Base.getindex(a::BinVec, i::Int)
   !isdefined(a, :coeffs) && return a.pos[i], a.exponents[i], nothing
   p = a.pos[i]
   return p, a.exponents[i], get(a.coeffs, p, nothing)
+end
+
+
+########################################################################
+# Functionality for computing free resolutions of squarefree monomial
+# ideals.
+########################################################################
+# Convert a list of lists of generators of submodules into an 
+# honest complex over a given polynomial ring in Oscar.
+function _to_resolution(phis::Vector{Vector{BinVec}}, R::MPolyRing)
+  F = FreeMod(R, 1)
+  maps = FreeModuleHom[]
+  for phi in phis
+    m = length(phi)
+    G = FreeMod(R, m)
+    push!(maps, hom(G, F, F.(phi)))
+    F = G
+  end
+  return SimpleComplexWrapper(ComplexOfMorphisms(reverse(maps); check=false))
+end
+
+function degrees_of_generators(res::SquarefreeMonomialResolution, i::Int)
+  @assert i >= -1 "index out of bounds"
+  if !isdefined(res, :degs)
+    res.degs = Vector{UInt}[[UInt(0)]]
+  end
+  length(res.degs) > i+1 && return res.degs[i+2]
+  length(res.degs) <= i && degrees_of_generators(res, i-1) # fill the cache
+  prev_degs = last(res.degs)
+  bvs = images_of_generators(res, i)
+  degs = sizehint!(UInt[], length(bvs))
+  for v in bvs
+    p, e = lead(v)
+    push!(degs, prev_degs[p] | (e >> 1))
+  end
+  push!(res.degs, degs)
+  return degs
+end
+
+function images_of_generators(res::SquarefreeMonomialResolution{T, CT}, i::Int) where {T, CT}
+  @assert i >= 0 "index out of bounds"
+  if !isdefined(res, :res)
+    res.res = Vector{BinVec{CT}}[interreduce!(BinVec.(gens(res.I)))]
+  end
+  length(res.res) > i && return res.res[i+1]
+  length(res.res) < i && images_of_generators(res, i-1) # fill the cache
+  bvs = last(res.res)
+  r = resolution!(bvs; is_sorted=true, is_minimal=true, is_normalized=true, upper_bound=1)
+  push!(res.res, last(r))
+  return last(res.res)
+end
+
+# Extract the vector space of (fine) degree `p` at homological index i.
+function graded_part(res::SquarefreeMonomialResolution, p::Int, i::Int)
+  return graded_part(res, UInt(p), i)
+end
+
+# Extract the vector space of (fine) degree `d` at homological index i.
+function graded_part(res::SquarefreeMonomialResolution, d::Vector{Int}, i::Int)
+  @assert all(0<=k<=1 for k in d) && length(d) == ngens(base_ring(res.I))
+  return graded_part(res, sum(1 << (k-1) for k in d; init=0), i)
+end
+
+function graded_part(res::SquarefreeMonomialResolution, p::UInt, i::Int)
+  @assert i >= 0 "index out of bounds"
+  if !isdefined(res, :graded_parts)
+    res.graded_parts = Dict{Int, Dict}()
+  end
+  part_dict = get!(res.graded_parts, p) do
+    Dict{Int, MatrixElem}()
+  end
+  return get!(part_dict, i) do
+    dom_inds = get(deg_buckets(res, i), p) do
+      Int[]
+    end 
+    cod_inds = get(deg_buckets(res, i-1), p) do
+      Int[]
+    end
+    kk = coefficient_ring(res)
+    m = length(dom_inds)
+    n = length(cod_inds)
+    result = zero(matrix_space(kk, m, n))
+    img_gens = images_of_generators(res, i)
+    for i in 1:m
+      v = img_gens[dom_inds[i]]
+      for j in 1:n
+        q = cod_inds[j]
+        ind = findfirst(==(q), v.pos)
+        isnothing(ind) && continue
+        _, e, c = v[ind]
+        if isnothing(c)
+          result[i, j] = is_one(e%2) ? -one(kk) : one(kk)
+        else
+          result[i, j] = is_one(e%2) ? -c : c
+        end
+      end
+    end
+    result
+  end
+end
+
+# Return the dimension of the homology of `res` at homological index `i` in 
+# the (fine) degree `d`.
+function betti_number(res::SquarefreeMonomialResolution, i::Int, d::Vector{Int})
+  @assert all(0<=k<=1 for k in d) && length(d) == ngens(base_ring(res.I))
+  return betti_number(res, i, sum(1 << (k-1) for k in d; init=0))
+end
+
+function betti_number(res::SquarefreeMonomialResolution, i::Int, p::Int)
+  return betti_number(res, i, UInt(p))
+end
+
+function betti_number(res::SquarefreeMonomialResolution, i::Int, p::UInt)
+  if !isdefined(res, :betti_numbers)
+    res.betti_numbers = Dict{Tuple{Int, UInt}, Int}()
+  end
+  return get!(res.betti_numbers, (i, p)) do
+    in_mat = graded_part(res, p, i+1)
+    out_mat = i >= 0 ? graded_part(res, p, i) : zero(matrix_space(base_ring(in_mat), ncols(in_mat), 0))
+    @assert ncols(in_mat) == nrows(out_mat)
+    ncols(in_mat) - rank(in_mat) - rank(out_mat)
+  end
+end
+
+function betti_numbers(res::SquarefreeMonomialResolution, i::Int)
+  return Dict{UInt, Int}(p=>betti_number(res, i, p) for p in degrees_of_generators(res, i))
+end
+
+function deg_buckets(res::SquarefreeMonomialResolution, i::Int)
+  if !isdefined(res, :deg_buckets)
+    res.deg_buckets = Dict{Int, Dict}()
+  end
+  return get!(res.deg_buckets, i) do
+    buckets = Dict{UInt, Vector{Int}}()
+    for (k, e) in enumerate(degrees_of_generators(res, i))
+      lst = get!(buckets, e) do
+        Int[]
+      end
+      push!(lst, k)
+    end
+    buckets
+  end
+end
+
+########################################################################
+# Cohomological support sets of toric varieties
+#
+# This is, for the moment, the main application of our resolutions. 
+# There are many examples in which the usual resolution from Singular 
+# can not help us, but with the above implementation we come through. 
+########################################################################
+@attr MPolyIdeal function alexander_dual_of_irrelevant_ideal(X::NormalToricVariety)
+  I = irrelevant_ideal(X)
+  S = cox_ring(X)
+  return ideal([f for f in gens(quotient(ideal([x^2 for x in gens(S)]), I)) if is_squarefree(f)])
+end
+
+@attr SquarefreeMonomialResolution function resolution_of_alexander_dual_of_irrelevant_ideal(X::NormalToricVariety)
+  return SquarefreeMonomialResolution(alexander_dual_of_irrelevant_ideal(X))
+end
+
+@doc raw"""
+    cohomology_support_set(X::NormalToricVariety, i::Int)
+
+Compute the "support set" in cohomological degree `i` for `X` in the 
+sense of [EisenbudMustataStillman2000](@cite), Corollary 1.2 (c). 
+
+For an integer `i` this returns a list of unsigned integers `p`, so that 
+`p`, read as a bit vector, indicates that there is non-trivial cohomology 
+supported in the orthant with signature `p`.
+"""
+function cohomology_support_set(X::NormalToricVariety, i::Int; check::Bool=true)
+  @check is_complete(X) "variety needs to be complete"
+  supp_dict = get_attribute!(X, :cohomology_support_dict) do
+    # This implements Corollary 1.2 (c) from Eisenbud, Mustata, Stillman: Cohomology On Toric Varieties and Local Cohomology With Monomial Supports
+    dict = Dict{Int, Vector{UInt}}()
+    # there is no need to cache the whole resolution, once the support sets have been computed
+    res = SquarefreeMonomialResolution(alexander_dual_of_irrelevant_ideal(X))
+    result = UInt[]
+    for j in 1:ngens(cox_ring(X))
+      for (p, r) in betti_numbers(res, j-1)
+        is_zero(r) && continue
+        l = sum(digits(p; base=2); init=0)
+        ii = l - j
+        lst = get!(dict, ii) do
+          UInt[]
+        end
+        push!(lst, p)
+      end
+    end
+    # extra care must be taken for degree zero because of the difference of local cohomology and sheaf cohomology
+    push!(get!(dict, 0, Int[]), UInt(0))
+    dict
+  end
+  return get!(supp_dict, i) do
+    UInt[]
+  end
 end
 
