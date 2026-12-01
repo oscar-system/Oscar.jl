@@ -27,7 +27,7 @@ function _pd_radical_step(I::MPolyIdeal)
     parts = [_pd_contract_lex(E, P) for (_, P) in comps]
     S = length(parts) == 1 ? parts[1] : intersect(parts...)
   end
-  _, facs, _, _ = _pd_split_by(I, cs)
+  _, facs, _, _ = _pd_split_by(I, cs; index=false)
   return S, [_pd_add(I, [g]) for g in facs]
 end
 

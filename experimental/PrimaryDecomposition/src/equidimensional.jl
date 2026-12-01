@@ -26,7 +26,7 @@ function _pd_equidim_pieces(I::MPolyIdeal; radical::Bool=false)
     if radical
       E = _pd_extension(R, U)
       S = _pd_contract(E, gens(_pd_zero_radical(_pd_extend_ideal(E, cur))))
-      _, facs, _, _ = _pd_split_by(cur, cs)
+      _, facs, _, _ = _pd_split_by(cur, cs; index=false)
       rest = [_pd_add(cur, [g]) for g in facs]
     else
       S, _, f, k = _pd_split_by(cur, cs)

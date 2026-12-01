@@ -137,27 +137,28 @@ function _pd_saturate(I::MPolyIdeal, facs::Vector)
 end
 
 # Saturation of `I` by the lcm `h` of the polynomials `cs` together with a
-# polynomial `f` (a minimal divisor of the squarefree part of `h` with the same
+# polynomial `f` (a divisor of the squarefree part of `h` with the same
 # saturation) and the least `k` such that `I : f^k` is the saturation, so that
-# `I = (I : h^oo) ∩ (I + <f^k>)`; see `minsat` in Singular's `primdec.lib`.
+# `I = (I : h^oo) ∩ (I + <f^k>)`; see `minSat` in Singular's `primdec.lib`.
 # Returns `(saturation, factors, f, k)` where `factors` are the irreducible
-# factors of `f`. If `I` is already saturated, `k` is `0` and `factors` is empty.
-# With `minimal=false` only the saturation is computed and `k` is `0`.
-function _pd_split_by(I::MPolyIdeal, cs::Vector; minimal::Bool=true)
+# factors of `f`. If `I` is already saturated, `factors` is empty and `k` is `0`.
+# With `index=false` the least `k` is not computed and `0` is returned instead.
+function _pd_split_by(I::MPolyIdeal, cs::Vector; index::Bool=true)
   R = base_ring(I)
   isempty(cs) && return I, elem_type(R)[], one(R), 0
-  facs = _pd_irreducible_factors(cs)
-  S = _pd_saturate(I, facs)
-  if !minimal || is_subset(S, I)
-    return S, minimal ? elem_type(R)[] : facs, prod(facs), 0
+  # saturate by one factor after the other; a factor that does not change the
+  # ideal is not needed, since the same saturations without it give the result
+  S = I
+  facs = elem_type(R)[]
+  for g in _pd_irreducible_factors(cs)
+    S2 = saturation(S, ideal(R, [g]))
+    is_subset(S2, S) && continue
+    push!(facs, g)
+    S = S2
   end
-  # drop factors that are not needed to obtain the saturation
-  for g in reverse(facs)
-    length(facs) == 1 && break
-    rest = filter(!=(g), facs)
-    is_subset(S, _pd_saturate(I, rest)) && (facs = rest)
-  end
+  isempty(facs) && return S, facs, one(R), 0
   f = prod(facs)
+  index || return S, facs, f, 0
   # the least `k` with `I : f^k = S`
   k = 0
   Ik = I

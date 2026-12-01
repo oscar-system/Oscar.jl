@@ -50,8 +50,8 @@ function _pd_gtz_step(I::MPolyIdeal; mode::Symbol=:primary)
       push!(res, (primary ? _pd_contract_lex(E, Q) : Pc, Pc))
     end
   end
-  _, facs, f, k = _pd_split_by(I, cs)
-  if k == 0
+  _, facs, f, k = _pd_split_by(I, cs; index=primary)
+  if isempty(facs)
     rest = T[]
   elseif primary
     rest = [_pd_add(I, [f^k])]
