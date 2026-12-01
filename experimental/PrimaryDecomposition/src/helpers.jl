@@ -159,14 +159,22 @@ function _pd_split_by(I::MPolyIdeal, cs::Vector; index::Bool=true)
   isempty(facs) && return S, facs, one(R), 0
   f = prod(facs)
   index || return S, facs, f, 0
-  # the least `k` with `I : f^k = S`
+  return S, facs, f, _pd_saturation_index(I, f, S)
+end
+
+# The least `k` such that `I : f^k` is the saturation `S = I : f^oo`, that is such
+# that `f^k S` is contained in `I`. This only needs normal forms with respect to a
+# standard basis of `I`, which is much cheaper than computing the quotients
+# `I : f^k`.
+function _pd_saturation_index(I::MPolyIdeal, f::MPolyRingElem, S::MPolyIdeal)
+  R = base_ring(I)
+  gs = filter(!is_zero, gens(S))
   k = 0
-  Ik = I
-  while !is_subset(S, Ik)
-    Ik = quotient(Ik, ideal(R, [f]))
+  while !is_subset(ideal(R, gs), I)
+    gs = [f * g for g in gs]
     k += 1
   end
-  return S, facs, f, k
+  return k
 end
 
 # ---------------------------------------------------------------------------
