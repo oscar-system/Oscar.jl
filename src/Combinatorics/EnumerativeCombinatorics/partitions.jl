@@ -604,8 +604,8 @@ Base.IteratorSize(::Type{PartitionsFixedNumPartsAndValues{T}}) where T = Base.Si
 #
 # The converse fails, as the sums of t parts need not form an interval, so the
 # search can run into dead ends. Avoiding them is hard in general: with all
-# mu[j] = 1, deciding whether there is any partition is subset sum with a
-# fixed number of terms, which is NP-complete.
+# mu[j] = 1, deciding whether there is any partition is subset sum with exactly
+# k terms, which is NP-complete when k is part of the input.
 #
 # Three facts let the search skip ranges of multiplicities:
 #
@@ -629,10 +629,52 @@ Base.IteratorSize(::Type{PartitionsFixedNumPartsAndValues{T}}) where T = Base.Si
 # https://github.com/oscar-system/Oscar.jl/issues/6498
 
 # The type of the sums in the search: signed, as differences can be negative,
-# and wider than an unsigned T, as W - T would promote to an unsigned type
+# and wider than an unsigned T, as W - T would promote to an unsigned type.
+# An abstract T can hold values of any size.
 function _sum_type(::Type{T}) where T
+  isconcretetype(T) || return ZZRingElem
   W = promote_type(T, Int)
   return W <: Unsigned ? widen(signed(W)) : W
+end
+
+# Capping at typemax(W) >= n
+#
+# The search tests y > maxsum(l, t) only for y <= n, and y < minsum(t) and
+# v[i] <= s - minsum(t) only for y < n and v[i] > 0. So minsum and maxsum may be
+# capped at typemax(W) without changing any outcome.
+
+# x + y for 0 <= x and 0 <= y <= typemax(W), capped at typemax(W)
+function _add_capped(x::W, y) where W
+  W <: Base.BitInteger || return x + y
+  s, overflow = Base.Checked.add_with_overflow(x, W(y))
+  return overflow ? typemax(W) : s
+end
+
+# maxsum(l, t), capped, summing the available parts from v[l] downwards
+function _max_sum_capped(C::Vector{Int}, v::Vector, l::Int, t::Int, ::Type{W}) where W
+  m = zero(W)
+  while t > 0
+    c = min(C[l + 1] - C[l], t)
+    m = _add_capped(m, c * v[l])
+    t -= c
+    l -= 1
+  end
+  return m
+end
+
+# maxsum(l, t) for 0 <= t <= C[l + 1]: all available parts with values in
+# v[p + 1:l] and the rest from v[p], capped. Unless st.overflow, every maxsum
+# fits into W, so the wrapped differences of the prefix sums are exact.
+@inline function _max_sum(st::PartitionsFixedNumPartsAndValuesState{T, W}, v::Vector, l::Int, t::Int) where {T, W}
+  @inbounds begin
+    C = st.C
+    sums = st.sums
+    t == 0 && return zero(W)
+    st.overflow && return @noinline _max_sum_capped(C, v, l, t, W)
+    rest = C[l + 1] - t
+    p = _search_down(C, rest, l)
+    return sums[l + 1] - sums[p + 1] + (C[p + 1] - rest) * v[p]
+  end
 end
 
 # Return `nothing` if there are obviously no partitions
@@ -644,7 +686,7 @@ function _initial_state(P::PartitionsFixedNumPartsAndValues{T}) where T
   W = _sum_type(T)
 
   # Values above n never occur. Capping at div(n, v[l]) keeps every product
-  # c * v[l] at most n.
+  # c * v[l] at most n. The prefix sums may wrap around.
   r = searchsortedlast(v, n)
   C = zeros(Int, r + 1)
   sums = zeros(W, r + 1)
@@ -660,35 +702,24 @@ function _initial_state(P::PartitionsFixedNumPartsAndValues{T}) where T
   k > C[end] && return nothing
   k == 0 && !iszero(n) && return nothing
 
-  # The search computes with numbers of absolute value at most n or M, for M
-  # the sum of the k largest available parts. The prefix sums may wrap around,
-  # as only their differences are used.
-  if W <: Base.BitInteger
-    M = zero(W)
-    rest = k
-    l = r
-    while rest > 0
-      m = min(C[l + 1] - C[l], rest)
-      M, overflow = Base.Checked.add_with_overflow(M, W(m * v[l]))
-      overflow && throw(OverflowError("sums of $k parts of size at most $n overflow $W, use ZZRingElem"))
-      rest -= m
-      l -= 1
-    end
-  end
+  # maxsum(r, k) bounds every maxsum and minsum
+  M = _max_sum_capped(C, v, r, k, W)
+  M < n && return nothing
+  overflow = W <: Base.BitInteger && M == typemax(W)
 
-  # minsums[t + 1] = minsum(t)
+  # minsums[t + 1] = minsum(t), capped
   minsums = Vector{W}(undef, k + 1)
-  minsums[1] = sums[1]
+  minsums[1] = zero(W)
   l = 1
   for t in 1:k
     while C[l + 1] < t
       l += 1
     end
-    minsums[t + 1] = minsums[t] + v[l]
+    minsums[t + 1] = _add_capped(minsums[t], v[l])
   end
 
   d = min(k, r)
-  return PartitionsFixedNumPartsAndValuesState{T, W}(zeros(T, k), zeros(Int, d), zeros(Int, d), 0, k, W(n), C, sums, minsums)
+  return PartitionsFixedNumPartsAndValuesState{T, W}(zeros(T, k), zeros(Int, d), zeros(Int, d), 0, k, W(n), C, sums, minsums, overflow)
 end
 
 # Return the largest i <= hi with a[i] <= y, or 0 if there is none, for sorted a.
@@ -719,21 +750,9 @@ function _search_down(a::Vector, y, hi::Int)
   end
 end
 
-# maxsum(l, t) for 0 <= t <= C[l + 1]: all available parts with values in
-# v[p + 1:l] and the rest from v[p]
-function _max_sum(st::PartitionsFixedNumPartsAndValuesState, v::Vector, l::Int, t::Int)
-  @inbounds begin
-    C = st.C
-    sums = st.sums
-    t == 0 && return sums[1]
-    rest = C[l + 1] - t
-    p = _search_down(C, rest, l)
-    return sums[l + 1] - sums[p + 1] + (C[p + 1] - rest) * v[p]
-  end
-end
-
 # Fill the remaining parts with values in v[1:top], each as often as possible.
-# Return false at a dead end.
+# Return false at a dead end. The levels pushed so far then stay on the stack,
+# with st.t parts of sum st.s left to fill, and `_next!` backtracks from there.
 function _descend!(st::PartitionsFixedNumPartsAndValuesState, v::Vector, top::Int)
   @inbounds begin
     x = st.x

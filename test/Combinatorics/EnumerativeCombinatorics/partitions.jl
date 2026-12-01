@@ -223,12 +223,17 @@
   # Bounds in partitions(n, k, v, mu) must not underflow or overflow
   @testset "partitions(n, k, v, mu) for unsigned and large integers" begin
     @test collect(partitions(UInt(31), 3, UInt[1, 2, 6, 10, 15], [3, 2, 2, 2, 2])) == [partition(UInt[15, 15, 1]), partition(UInt[15, 10, 6])]
+    @test collect(partitions(UInt(31), 3, Integer[1, 2, 6, 10, 15], [3, 2, 2, 2, 2])) == [partition(Integer[15, 15, 1]), partition(Integer[15, 10, 6])]
+    m = div(typemax(UInt), 2)
+    @test collect(partitions(typemax(UInt), [m, m + 1, m + 2], [1, 1, 1])) == [partition([m + 1, m])]
     m = div(typemax(Int), 40)
     @test collect(partitions(20m, 3, [4m, 6m, 8m, 13m, 16m], [3, 3, 2, 3, 1])) == [partition([8m, 8m, 4m]), partition([8m, 6m, 6m])]
-    m = div(typemax(Int), 20)
-    @test_throws OverflowError collect(partitions(20m, 4, [4m, 6m, 8m, 13m], [3, 3, 2, 3]))
-    m = div(typemax(UInt), 20)
-    @test collect(partitions(20m, 4, [4m, 6m, 8m, 13m], [3, 3, 2, 3])) == [partition([8m, 4m, 4m, 4m]), partition([6m, 6m, 4m, 4m])]
+    for T in (Int, UInt)
+      m = div(typemax(T), 20)
+      @test collect(partitions(20m, 4, [4m, 6m, 8m, 13m], [3, 3, 2, 3])) == [partition([8m, 4m, 4m, 4m]), partition([6m, 6m, 4m, 4m])]
+      m = div(typemax(T), 2)
+      @test collect(partitions(typemax(T), 2, [m, m + 1, m + 2], [1, 1, 1])) == [partition([m + 1, m])]
+    end
   end
 
   ############################################################################
