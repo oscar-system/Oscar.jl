@@ -208,14 +208,17 @@ end
 # (`triangMH` of `triang.lib`) into triangular sets, whose zero sets cover the one
 # of `I`. They are small, and the matrix based decomposition finds their primes
 # quickly, whereas `zero_decomp` can be very slow over `QQ`, for instance for
-# `cyclic-6`.
+# `cyclic-6`. A basis in shape position is triangular already, and splitting it
+# can be very slow over `QQ`, e.g. for `katsura-5`, so `nothing` is returned then.
 function _pd_try_zero_primes_triangular(I::MPolyIdeal)
   R = base_ring(I)
   _pd_singular_supported(coefficient_ring(R)) || return nothing
   T = typeof(I)
   try
     o = lex(R)
-    Sg = singular_generators(ideal(R, collect(groebner_basis(I; ordering=o, algorithm=:fglm))), o)
+    G = collect(groebner_basis(I; ordering=o, algorithm=:fglm))
+    _pd_is_shape_position(_pd_lex_leads(G, o)) && return nothing
+    Sg = singular_generators(ideal(R, G), o)
     Sg.isGB = true
     old = Singular.libSingular.set_option("OPT_REDSB", true)
     sets = try
@@ -233,6 +236,15 @@ function _pd_try_zero_primes_triangular(I::MPolyIdeal)
     e isa ErrorException || rethrow()
     return nothing
   end
+end
+
+# Whether the leading exponent vectors `leads` of a reduced lexicographical
+# Groebner basis are those of a basis in shape position, i.e. the leading
+# monomials are all variables except the last one and a power of the last one.
+function _pd_is_shape_position(leads::Vector{Vector{Int}})
+  n = length(first(leads))
+  length(leads) == n || return false
+  return all(sum(e) == 1 || all(iszero, e[1:n-1]) for e in leads)
 end
 
 # The number of monomials that are not divisible by any of the exponent vectors
