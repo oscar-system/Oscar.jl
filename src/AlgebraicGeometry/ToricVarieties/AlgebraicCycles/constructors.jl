@@ -230,8 +230,9 @@ Rational equivalence class on a normal toric variety represented by 2V(x2,y2)
 function fundamental_class(sv::ClosedSubvarietyOfToricVariety; check_codimension::Bool=true)
   X = toric_variety(sv)
   I = defining_ideal(sv)
-  fs = gens(I)
-  @req !isempty(fs) && all(f -> !iszero(f) && is_homogeneous(f), fs) "Cycle classes require nonzero homogeneous equations"
+  fs = filter(!iszero, gens(I))
+  isempty(fs) && return RationalEquivalenceClass(X, one(chow_ring(X)))
+  @req all(is_homogeneous, fs) "Cycle classes require homogeneous equations"
   if check_codimension
     J = saturation(I, irrelevant_ideal(X))
     is_one(J) && return RationalEquivalenceClass(X, zero(chow_ring(X)))
