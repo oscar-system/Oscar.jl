@@ -91,14 +91,7 @@ function compose(f::AbsCoveredSchemeMorphism, g::AbsCoveredSchemeMorphism)
 end
 
 function maps_with_given_codomain(f::AbsCoveredSchemeMorphism, V::AbsAffineScheme)
-  fcov = covering_morphism(f)
-  result = Vector{AbsAffineSchemeMor}()
-  for U in keys(morphisms(fcov))
-    floc = morphisms(fcov)[U]
-    codomain(floc) === V || continue
-    push!(result, floc)
-  end
-  return result
+  return maps_with_given_codomain(covering_morphism(f), V)
 end
 
 ########################################################################
