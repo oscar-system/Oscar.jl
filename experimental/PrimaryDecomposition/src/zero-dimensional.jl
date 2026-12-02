@@ -146,10 +146,17 @@ end
 # lower bound for its degree over `QQ`, or `nothing` if the prime divides a
 # denominator of `M`.
 function _pd_min_poly_degree_mod_p(M::QQMatrix)
+  Mp = _pd_mod_p(M)
+  Mp === nothing && return nothing
+  return degree(minpoly(polynomial_ring(base_ring(Mp), :t; cached=false)[1], Mp))
+end
+
+# The reduction of `M` modulo a large prime, or `nothing` if the prime divides a
+# denominator of `M`.
+function _pd_mod_p(M::QQMatrix)
   Fp = Native.GF(1073741827)
   any(c -> is_zero(Fp(denominator(c))), M) && return nothing
-  Mp = map_entries(c -> Fp(numerator(c)) // Fp(denominator(c)), M)
-  return degree(minpoly(polynomial_ring(Fp, :t; cached=false)[1], Mp))
+  return map_entries(c -> Fp(numerator(c)) // Fp(denominator(c)), M)
 end
 
 # The minimal polynomial of `M` with respect to `e_1` if it has the degree `k`,
@@ -245,9 +252,30 @@ end
 function _pd_zero_radical(I::MPolyIdeal)
   Z = _pd_zero_data(I)
   isempty(Z.basis) && return I
+  _pd_is_reduced_by_linear_form(Z) && return I
   T, _ = polynomial_ring(coefficient_ring(base_ring(I)), :T; cached=false)
   # the small generators from the minimal polynomials make the contraction cheaper
   return _pd_radical_ideal(Z, _pd_radical_generators(Z, T))
+end
+
+# Whether `R/I` is shown to be reduced by a random linear form whose minimal
+# polynomial has the degree `dim R/I` and is squarefree, since then `R/I` is
+# isomorphic to `F[T]` modulo this polynomial; `false` means that this is not known.
+# One minimal polynomial is much cheaper than those of all variables. Over `QQ`,
+# it suffices to check this modulo a prime: the degree over `QQ` is at least the
+# one modulo the prime, and the reduction of the minimal polynomial is the one
+# modulo the prime then, so its discriminant is not zero.
+function _pd_is_reduced_by_linear_form(Z::_PDZeroData)
+  R = base_ring(Z.I)
+  F = coefficient_ring(R)
+  (F isa QQField || F isa FinField) || return false
+  M = sum(F(rand(1:100)) * _pd_mult_matrix(Z, j) for j in 1:ngens(R))
+  if F isa QQField
+    M = _pd_mod_p(M)
+    M === nothing && return false
+  end
+  m = minpoly(polynomial_ring(base_ring(M), :t; cached=false)[1], M)
+  return degree(m) == length(Z.basis) && is_squarefree(m)
 end
 
 # The matrix of the polynomial `g` evaluated at the square matrix `M`.
