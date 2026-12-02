@@ -87,6 +87,8 @@ function primary_decomposition_gtz(I::MPolyIdeal)
   T = typeof(I)
   I = _pd_clean(I)
   _pd_is_unit(I) && return Tuple{T,T}[]
+  comps = _pd_radical_zero_decomposition(I)
+  comps === nothing || return comps
   C = _PDComponents{T}()
   todo = [I]
   while !isempty(todo)
@@ -196,6 +198,16 @@ function minimal_associated_primes_gtz(I::MPolyIdeal)
     append!(todo, filter(!_pd_is_unit, rest))
   end
   return _pd_minimal_elements(primes)
+end
+
+# The primary decomposition of `I` if `I` is zero-dimensional and recognized as a
+# radical ideal by `_pd_is_reduced_by_linear_form`, otherwise `nothing`. Then the
+# components are the minimal primes, which are much cheaper to compute, as the
+# ideal can be split by `facstd`.
+function _pd_radical_zero_decomposition(I::MPolyIdeal)
+  dim(I) == 0 || return nothing
+  _pd_is_reduced_by_linear_form(_pd_zero_data(I)) || return nothing
+  return [(P, P) for P in minimal_associated_primes_gtz(I)]
 end
 
 # The ideals computed by Singular's factorizing Groebner basis algorithm `facstd`,

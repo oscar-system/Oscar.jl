@@ -73,6 +73,8 @@ function primary_decomposition_sy(I::MPolyIdeal)
   T = typeof(I)
   I = _pd_clean(I)
   _pd_is_unit(I) && return Tuple{T,T}[]
+  comps = _pd_radical_zero_decomposition(I)
+  comps === nothing || return comps
   C = _PDComponents{T}()
   todo = [I]
   while !isempty(todo)
