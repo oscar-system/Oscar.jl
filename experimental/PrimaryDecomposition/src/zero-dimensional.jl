@@ -259,23 +259,36 @@ function _pd_zero_radical(I::MPolyIdeal)
 end
 
 # Whether `R/I` is shown to be reduced by a random linear form whose minimal
-# polynomial has the degree `dim R/I` and is squarefree, since then `R/I` is
+# polynomial has the degree `d = dim R/I` and is squarefree, since then `R/I` is
 # isomorphic to `F[T]` modulo this polynomial; `false` means that this is not known.
-# One minimal polynomial is much cheaper than those of all variables. Over `QQ`,
-# it suffices to check this modulo a prime: the degree over `QQ` is at least the
-# one modulo the prime, and the reduction of the minimal polynomial is the one
-# modulo the prime then, so its discriminant is not zero.
+# One minimal polynomial is much cheaper than those of all variables. Such a form
+# has to separate the points of `I`. Over `QQ`, a random form with large integer
+# coefficients does so, and it suffices to check the condition modulo a large prime:
+# the degree over `QQ` is at least the one modulo the prime, and the reduction of
+# the minimal polynomial is the one modulo the prime then, so its discriminant is
+# not zero. Over a finite field there may be no separating form, but a random one
+# often is, e.g. in 3 of 4 cases for noon-6 over GF(32003), so two forms are tried
+# unless the field is small.
 function _pd_is_reduced_by_linear_form(Z::_PDZeroData)
   R = base_ring(Z.I)
   F = coefficient_ring(R)
-  (F isa QQField || F isa FinField) || return false
-  M = sum(F(rand(1:100)) * _pd_mult_matrix(Z, j) for j in 1:ngens(R))
+  d = length(Z.basis)
   if F isa QQField
-    M = _pd_mod_p(M)
-    M === nothing && return false
+    M = _pd_mod_p(sum(rand(1:2^40) * _pd_mult_matrix(Z, j) for j in 1:ngens(R)))
+    return M !== nothing && _pd_is_reduced_by(M, d)
+  elseif F isa FinField && order(F) > 10 * d
+    return any(1:2) do _
+      _pd_is_reduced_by(sum(rand(F) * _pd_mult_matrix(Z, j) for j in 1:ngens(R)), d)
+    end
   end
+  return false
+end
+
+# Whether the minimal polynomial of the multiplication matrix `M` of a linear form on
+# `R/I` with `d = dim R/I` has the degree `d` and is squarefree.
+function _pd_is_reduced_by(M::MatElem, d::Int)
   m = minpoly(polynomial_ring(base_ring(M), :t; cached=false)[1], M)
-  return degree(m) == length(Z.basis) && is_squarefree(m)
+  return degree(m) == d && is_squarefree(m)
 end
 
 # The matrix of the polynomial `g` evaluated at the square matrix `M`.
