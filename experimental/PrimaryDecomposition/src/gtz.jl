@@ -87,35 +87,53 @@ function primary_decomposition_gtz(I::MPolyIdeal)
   T = typeof(I)
   I = _pd_clean(I)
   _pd_is_unit(I) && return Tuple{T,T}[]
-  res = Tuple{T,T}[]
-  found = nothing
+  C = _PDComponents{T}()
   todo = [I]
   while !isempty(todo)
     cur = pop!(todo)
-    _pd_covered(found, cur) && continue
+    _pd_covered!(C, cur) && continue
     comps, rest = _pd_gtz_step(cur; mode=:primary)
     for (Q, P) in comps
-      found = _pd_push_component!(res, found, Q, P)
+      _pd_push_component!(C, Q, P)
     end
     append!(todo, filter(!_pd_is_unit, rest))
   end
-  return _pd_irredundant(res)
+  return _pd_irredundant(C.comps)
 end
 
-# The primary decompositions collect their components in a list together with the
-# intersection `found` of them, which is `nothing` as long as the list is empty.
+# The primary decompositions collect their components together with the
+# intersection `inter` of the first `n` of them, which is `nothing` for `n = 0`.
 # Throughout, `I` is the intersection of the components found so far and of the
 # ideals that are left to be decomposed, so an ideal or a component containing
-# `found` is redundant and is skipped, as with the ideal `ser` in `decomp` of
+# `inter` is redundant and is skipped, as with the ideal `ser` in `decomp` of
 # `primdec.lib`. This avoids the decomposition of many embedded components.
-_pd_covered(found, J::MPolyIdeal) = found !== nothing && is_subset(found, J)
+mutable struct _PDComponents{T<:MPolyIdeal}
+  comps::Vector{Tuple{T,T}}
+  inter::Union{Nothing,T}
+  n::Int
+  _PDComponents{T}() where {T<:MPolyIdeal} = new{T}(Tuple{T,T}[], nothing, 0)
+end
 
-# Add the component `(Q, P)` to `res` unless it is redundant, and return the new
-# intersection of the components.
-function _pd_push_component!(res::Vector, found, Q::MPolyIdeal, P::MPolyIdeal)
-  _pd_covered(found, Q) && return found
-  push!(res, (Q, P))
-  return found === nothing ? Q : intersect(found, Q)
+# Whether the ideal `J` that is left to be decomposed contains the intersection
+# of all components found so far. The intersection is only updated here, as the
+# components found in one step are often many zero-dimensional ones, whose
+# intersection is expensive over `QQ` and not needed if nothing is left.
+function _pd_covered!(C::_PDComponents, J::MPolyIdeal)
+  if C.n < length(C.comps)
+    Qs = [Q for (Q, _) in C.comps[C.n+1:end]]
+    C.inter === nothing || pushfirst!(Qs, C.inter)
+    C.inter = length(Qs) == 1 ? Qs[1] : intersect(Qs...)
+    C.n = length(C.comps)
+  end
+  return C.inter !== nothing && is_subset(C.inter, J)
+end
+
+# Add the component `(Q, P)` unless it contains the intersection of the
+# components known so far.
+function _pd_push_component!(C::_PDComponents, Q::MPolyIdeal, P::MPolyIdeal)
+  C.inter !== nothing && is_subset(C.inter, Q) && return C
+  push!(C.comps, (Q, P))
+  return C
 end
 
 # Remove duplicates and redundant primary components, and merge components
