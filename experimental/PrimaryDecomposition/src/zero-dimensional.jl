@@ -133,9 +133,47 @@ end
 # cyclic vector `e_1`, which is the coordinate vector of 1 in the monomial basis.
 # Since 1 generates `R/I`, this is the minimal polynomial of `M`, which FLINT
 # computes much faster over `QQ` and finite fields.
+function _pd_min_poly(T, M::QQMatrix)
+  k = _pd_min_poly_degree_mod_p(M)
+  if k !== nothing && k < nrows(M)
+    m = _pd_min_poly_krylov(T, M, k)
+    m === nothing || return m
+  end
+  return minpoly(T, M)
+end
+
+# The degree of the minimal polynomial of `M` modulo a large prime, which is a
+# lower bound for its degree over `QQ`, or `nothing` if the prime divides a
+# denominator of `M`.
+function _pd_min_poly_degree_mod_p(M::QQMatrix)
+  Fp = Native.GF(1073741827)
+  any(c -> is_zero(Fp(denominator(c))), M) && return nothing
+  Mp = map_entries(c -> Fp(numerator(c)) // Fp(denominator(c)), M)
+  return degree(minpoly(polynomial_ring(Fp, :t; cached=false)[1], Mp))
+end
+
+# The minimal polynomial of `M` with respect to `e_1` if it has the degree `k`,
+# otherwise `nothing`. It is obtained from a linear relation among the vectors
+# `e_1 M^i`, `i ≤ k`. If the degree modulo a prime is `k`, the vectors `e_1 M^i`
+# with `i < k` are linearly independent, so the relation found is the minimal one.
+# For a minimal polynomial of a degree much smaller than the size of `M`, which is
+# common over `QQ`, this is much faster than computing it directly.
+function _pd_min_poly_krylov(T, M::QQMatrix, k::Int)
+  d = nrows(M)
+  K = zero_matrix(QQ, k + 1, d)
+  K[1, 1] = one(QQ)
+  for i in 1:k
+    K[i+1:i+1, :] = K[i:i, :] * M
+  end
+  ok, c = can_solve_with_solution(K[1:k, :], K[k+1:k+1, :])
+  ok || return nothing
+  t = gen(T)
+  return t^k - sum(c[1, i] * t^(i - 1) for i in 1:k; init=zero(T))
+end
+
 function _pd_min_poly(T, M::MatElem)
   F = base_ring(M)
-  (F isa QQField || F isa FinField) && return minpoly(T, M)
+  F isa FinField && return minpoly(T, M)
   d = nrows(M)
   v = [i == 1 ? one(F) : zero(F) for i in 1:d]
   rows = Vector{Vector{elem_type(F)}}()   # reduced vectors
