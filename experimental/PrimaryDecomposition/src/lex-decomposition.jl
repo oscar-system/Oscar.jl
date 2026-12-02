@@ -250,16 +250,25 @@ end
 # The number of monomials that are not divisible by any of the exponent vectors
 # `leads`, which is the dimension of the quotient by a zero-dimensional ideal if the
 # vectors are the leading monomials of a Groebner basis.
-function _pd_standard_count(leads::Vector{Vector{Int}}, k::Int=1)
+function _pd_standard_count(leads::Vector{Vector{Int}})
   isempty(leads) && return typemax(Int)
-  k > length(first(leads)) && return 0
+  return _pd_standard_count(leads, length(first(leads)), 1)
+end
+
+# The number of standard monomials in the variables `k, ..., n` for the vectors
+# `leads`, whose entries for the variables before `k` are ignored.
+function _pd_standard_count(leads::Vector{Vector{Int}}, n::Int, k::Int)
+  k > n && return isempty(leads) ? 1 : 0
+  isempty(leads) && return typemax(Int)
   total = 0
   e = 0
   while true
     restricted = [l for l in leads if l[k] <= e]
     # a pure power of the variable `k` that divides `x_k^e` leaves no monomials
     any(l -> all(iszero, l[k+1:end]), restricted) && return total
-    total += _pd_standard_count(restricted, k + 1)
+    c = _pd_standard_count(restricted, n, k + 1)
+    c == typemax(Int) && return c
+    total += c
     e += 1
   end
 end
