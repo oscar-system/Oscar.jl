@@ -504,3 +504,25 @@ end
   @test a == b
   @test hash(a) == hash(b)
 end
+
+@testset "printing" begin
+  p = @perm (1,2)(10,20)(100,200)(1000,2000)
+
+  # Tuples of screen width + expected abbreviated string for this width
+  expected = [(1, "(...)"),
+              (12, "(...)"),
+              (13, "(1,2)(...)"),
+              (19, "(1,2)(...)"),
+              (20, "(1,2)(10,20)(...)"),
+              (28, "(1,2)(10,20)(...)"),
+              (29, "(1,2)(10,20)(100,200)(...)"),
+              (33, "(1,2)(10,20)(100,200)(...)"),
+              (34, "(1,2)(10,20)(100,200)(1000,...)"),
+              (39, "(1,2)(10,20)(100,200)(1000,...)"),
+              (40, "(1,2)(10,20)(100,200)(1000,2000)")]
+
+  for (w, s) in expected
+    t = repr("text/plain", p; context=IOContext(stdout,:displaysize=>(40,w),:limit=>true))
+    @test s == t
+  end
+end

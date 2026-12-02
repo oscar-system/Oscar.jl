@@ -481,7 +481,7 @@ function ref_ff_rc!(M::MatElem{<:MPolyRingElem})
   rk = 0
   for i=1:nrows(M)
     c = content(M[i:i, :])
-    if !isone(c)
+    if !iszero(c) && !isone(c)
       M[i, :] = divexact(M[i:i, :], c)
     end
   end
@@ -524,7 +524,10 @@ function ref_ff_rc!(M::MatElem{<:MPolyRingElem})
       end
       g, a, b = gcd_with_cofactors(M[k, j], M[i, j])
       M[k, :] = b*M[k:k, :] - a * M[i:i, :]
-      M[k, :] = divexact(M[k:k, :], content(M[k:k, :]))
+      c = content(M[k:k, :])
+      if !iszero(c) && !isone(c)
+        M[k, :] = divexact(M[k:k, :], c)
+      end
     end
     j += 1
   end
