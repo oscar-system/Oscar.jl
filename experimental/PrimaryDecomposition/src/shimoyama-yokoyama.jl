@@ -85,9 +85,14 @@ function primary_decomposition_sy(I::MPolyIdeal)
     else
       seps = [_pd_separator(primes, i) for i in eachindex(primes)]
       pseudo = [(saturation(J, ideal(R, [f])), P) for (f, P) in zip(seps, primes)]
-      f, Sf = _pd_generic_separator(J, seps)
-      k = _pd_saturation_index(J, f, Sf)
-      k > 0 && push!(todo, _pd_add(J, [f^k]))
+      # `J` lies in all pseudo-primary ideals, so nothing is left if their
+      # intersection lies in `J`; this is often much cheaper than the saturation
+      # by the generic separator
+      if !is_subset(intersect([Q for (Q, _) in pseudo]...), J)
+        f, Sf = _pd_generic_separator(J, seps)
+        k = _pd_saturation_index(J, f, Sf)
+        k > 0 && push!(todo, _pd_add(J, [f^k]))
+      end
     end
     for (Q, P) in pseudo
       prim, rest = _pd_extract(Q, P)
