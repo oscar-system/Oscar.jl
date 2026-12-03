@@ -445,19 +445,30 @@ function _pd_extend_ideal(E::_PDExtension, I::MPolyIdeal)
   return ideal(E.Rx, filter(!is_zero, [_pd_to_ext(E, g) for g in gens(I)]))
 end
 
-# Remove from `L` the ideals that contain a different ideal of `L`, as well as
-# duplicates; used for minimal primes.
+# Remove from the primes `L` those that contain a different prime of `L`, as well
+# as duplicates. A prime `Q` contained in the prime `P` has at least the dimension
+# of `P`, and if the dimensions agree then `Q = P`, which is decided by comparing
+# reduced Groebner bases. This avoids most of the tests of containment, e.g. for
+# the many zero-dimensional primes of noon-6.
 function _pd_minimal_elements(L::Vector{<:MPolyIdeal})
+  isempty(L) && return L
+  o = degrevlex(base_ring(L[1]))
+  ds = [dim(P) for P in L]
+  red = [Set(collect(groebner_basis(P; ordering=o, complete_reduction=true))) for P in L]
   res = eltype(L)[]
   for (i, P) in enumerate(L)
     keep = true
     for (j, Q) in enumerate(L)
       i == j && continue
-      if is_subset(Q, P)
-        if !is_subset(P, Q) || j < i
+      if ds[j] == ds[i]
+        # keep the first one of equal primes
+        if j < i && red[j] == red[i]
           keep = false
           break
         end
+      elseif ds[j] > ds[i] && is_subset(Q, P)
+        keep = false
+        break
       end
     end
     keep && push!(res, P)
