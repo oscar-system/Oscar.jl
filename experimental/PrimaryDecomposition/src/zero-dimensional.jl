@@ -62,7 +62,7 @@ end
 function _pd_monomial_row(Z::_PDZeroData, e::Vector{Int})
   haskey(Z.rows, e) && return Z.rows[e]
   F = coefficient_ring(base_ring(Z.I))
-  res = Any[zero(F) for _ in Z.basis]
+  res = [zero(F) for _ in Z.basis]
   k = get(Z.index, e, 0)
   if k != 0
     res[k] = one(F)
@@ -71,15 +71,23 @@ function _pd_monomial_row(Z::_PDZeroData, e::Vector{Int})
       all(l[i] <= e[i] for i in eachindex(e)) || continue
       t = e - l
       for (c, s) in tail
-        r = _pd_monomial_row(Z, s + t)
-        for i in eachindex(res)
-          iszero(r[i]) || (res[i] += c * r[i])
-        end
+        _pd_addmul_row!(res, c, _pd_monomial_row(Z, s + t))
       end
       break
     end
   end
   Z.rows[e] = res
+  return res
+end
+
+# Add `c` times the row `r` to the row `res` in place.
+function _pd_addmul_row!(res::Vector{T}, c::T, r::Vector) where {T<:FieldElem}
+  t = zero(c)
+  for i in eachindex(res)
+    iszero(r[i]) && continue
+    t = mul!(t, c, r[i])
+    res[i] = add!(res[i], t)
+  end
   return res
 end
 
@@ -274,14 +282,27 @@ function _pd_is_reduced_by_linear_form(Z::_PDZeroData)
   F = coefficient_ring(R)
   d = length(Z.basis)
   if F isa QQField
-    M = _pd_mod_p(sum(rand(1:2^40) * _pd_mult_matrix(Z, j) for j in 1:ngens(R)))
+    M = _pd_mod_p(_pd_linear_form_matrix(Z, [F(rand(1:2^40)) for _ in 1:ngens(R)]))
     return M !== nothing && _pd_is_reduced_by(M, d)
   elseif F isa FinField && order(F) > 10 * d
     return any(1:2) do _
-      _pd_is_reduced_by(sum(rand(F) * _pd_mult_matrix(Z, j) for j in 1:ngens(R)), d)
+      _pd_is_reduced_by(_pd_linear_form_matrix(Z, [rand(F) for _ in 1:ngens(R)]), d)
     end
   end
   return false
+end
+
+# The multiplication matrix of the linear form with the coefficients `cs` on `R/I`.
+# It is computed in place, since the product of a matrix and a scalar is much
+# slower, e.g. over `GF(p)`.
+function _pd_linear_form_matrix(Z::_PDZeroData, cs::Vector)
+  M = zero(_pd_mult_matrix(Z, 1))
+  N = similar(M)
+  for (j, c) in enumerate(cs)
+    N = mul!(N, _pd_mult_matrix(Z, j), c)
+    M = add!(M, M, N)
+  end
+  return M
 end
 
 # Whether the minimal polynomial of the multiplication matrix `M` of a linear form on
