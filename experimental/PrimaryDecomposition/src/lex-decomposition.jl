@@ -315,8 +315,9 @@ end
 # cheaper than the lexicographical basis of `I` over `QQ`, e.g. for katsura-6, also
 # since the coefficients of `p_i / d` modulo `f` can be huge. As msolve does not
 # verify its result, it is checked here: the generators of `I` vanish at the
-# points, and their number `deg u` is the dimension of `R/I`, so these are all
-# points of `I`. msolve is only called if the minimal polynomial of `x_n` on `R/I`
+# points, which are distinct as `u` is squarefree, and their number `deg u` is the
+# dimension of `R/I`, an upper bound for the number of points of `I`, so these
+# are all points of `I`. msolve is only called if the minimal polynomial of `x_n` on `R/I`
 # is squarefree of degree `dim R/I` modulo a prime, so that `x_n` separates the
 # points as in `_pd_is_reduced_by_linear_form`; otherwise it introduces a generic
 # linear form, which is not used here.
@@ -338,7 +339,7 @@ function _pd_try_parametrization_primes(I::MPolyIdeal{QQMPolyRingElem})
   u = rp.elim
   degree(u) == length(Z.basis) || return nothing
   d = rp.denom
-  is_one(gcd(d, u)) || return nothing
+  (is_squarefree(u) && is_one(gcd(d, u))) || return nothing
   k = idx[end]
   # the numerators of the coordinates for the common denominator `d`
   nums = Vector{typeof(u)}(undef, n)
