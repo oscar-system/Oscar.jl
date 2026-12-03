@@ -186,6 +186,10 @@ function minimal_associated_primes_gtz(I::MPolyIdeal)
   _pd_is_unit(I) && return T[]
   primes = T[]
   todo = filter(!_pd_is_unit, _pd_factorizing_pieces(I))
+  if length(todo) == 1 && dim(todo[1]) == 0
+    res = _pd_try_shape_primes(todo[1])
+    res === nothing || return res
+  end
   while !isempty(todo)
     cur = pop!(todo)
     # every prime containing `cur` contains a prime found so far that lies in
