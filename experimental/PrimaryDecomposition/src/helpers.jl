@@ -40,7 +40,7 @@ end
 # Whether the ideal `P` is contained in the radical of `J`, tested by whether every
 # generator of `P` has a power with exponent at most `e` in `J`; `false` means
 # that this is not known. The powers are reduced modulo `J` one after the other.
-function _pd_in_radical(P::MPolyIdeal, J::MPolyIdeal; e::Int=3)
+function _pd_in_radical(P::MPolyIdeal, J::MPolyIdeal; e::Int=2)
   o = degrevlex(base_ring(J))
   gs = filter(!is_zero, gens(P))
   rs = gs
