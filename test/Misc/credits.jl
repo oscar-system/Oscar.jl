@@ -9,6 +9,7 @@
   cred = @collect_credits primary_invariants(RG)
   @test only(keys(cred)) == Oscar.OscarCredits[:Kem99]
   @test Oscar.OscarCredits[:Kem99].doi == "10.1006/jsco.1998.0247"
+  @test Oscar.OscarCredits[:Kem99].name == "Kemper: An algorithm to calculate optimal homogeneous systems of parameters"
   @test isempty(@collect_credits primary_invariants(RG))   # cached
 
   cred = @collect_credits begin
