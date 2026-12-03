@@ -115,4 +115,13 @@ using Oscar
   L = minimal_associated_primes_gtz(I)
   @test length(L) == 90
   @test sum(degree(P) for P in L) == 156
+
+  # the minimal primes from the rational parametrization by msolve over QQ (katsura-4)
+  R, x = polynomial_ring(QQ, 5, :x)
+  u(i) = abs(i) <= 4 ? x[abs(i)+1] : zero(R)
+  I = ideal(R, push!([sum(u(l) * u(m - l) for l in -4:4) - u(m) for m in 0:3], sum(u(l) for l in -4:4) - 1))
+  L = Oscar._pd_try_parametrization_primes(I)
+  @test L !== nothing
+  @test same_ideals(L, minimal_primes(I))
+  @test same_ideals(minimal_associated_primes_gtz(I), L)
 end
