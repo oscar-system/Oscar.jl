@@ -52,6 +52,9 @@ function radical_kl(I::MPolyIdeal)
   todo = [I]
   while !isempty(todo)
     cur = pop!(todo)
+    # the radical of `I` is the intersection of `parts` and of the radicals of
+    # the ideals in `todo`, so `cur` is not needed if a part lies in its radical
+    any(S -> _pd_in_radical(S, cur), parts) && continue
     S, rest = _pd_radical_step(cur)
     push!(parts, S)
     append!(todo, filter(!_pd_is_unit, rest))
