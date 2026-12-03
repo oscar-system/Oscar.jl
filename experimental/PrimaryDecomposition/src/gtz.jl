@@ -216,32 +216,19 @@ end
 # ideals, which are usually much smaller than `I`; see `minAssGTZ` of
 # `primdec.lib`. In contrast to `primdec.lib`, zero-dimensional ideals are split
 # as well, since their lexicographical bases are much cheaper for the pieces, e.g.
-# for noon-5 over QQ. Over QQ, `facstd` can be expensive without splitting the
-# ideal, e.g. for cyclic-6, so it is only used if it splits the ideal modulo a
-# prime, which it does if it splits the ideal over QQ (for almost all primes).
+# for noon-5 over QQ. But `facstd` can be expensive without splitting a
+# zero-dimensional ideal, e.g. for cyclic-6 over QQ, so it is only used if an
+# element of the Groebner basis is reducible.
 function _pd_factorizing_pieces(I::MPolyIdeal)
   R = base_ring(I)
   _pd_singular_supported(coefficient_ring(R)) || return [I]
   o = degrevlex(R)
-  coefficient_ring(R) isa QQField && dim(I) == 0 && !_pd_facstd_splits_mod_p(I) && return [I]
+  if dim(I) == 0
+    any(g -> !is_irreducible(g), groebner_basis(I; ordering=o)) || return [I]
+  end
   return map(Singular.facstd(singular_generators(I, o))) do sid
     J = MPolyIdeal(R, sid)
     J.gb[o] = IdealGens(R, sid)
     return J
   end
-end
-
-# Whether `facstd` splits the reduction of the ideal `I` of `QQ[x]` modulo a large
-# prime, which is `false` if the prime divides a denominator. The prime is the
-# largest one below 2^29, the bound for prime fields in Singular.
-function _pd_facstd_splits_mod_p(I::MPolyIdeal{QQMPolyRingElem})
-  R = base_ring(I)
-  Fp = Native.GF(536870909)
-  Rp, _ = polynomial_ring(Fp, symbols(R); cached=false)
-  gs = elem_type(Rp)[]
-  for g in gens(I)
-    any(c -> is_zero(Fp(denominator(c))), coefficients(g)) && return false
-    push!(gs, map_coefficients(c -> Fp(numerator(c)) // Fp(denominator(c)), g; parent=Rp))
-  end
-  return length(Singular.facstd(singular_generators(ideal(Rp, gs), degrevlex(Rp)))) > 1
 end
