@@ -61,6 +61,11 @@ Compute a primary decomposition of `I` with the algorithm of Shimoyama and
 Yokoyama. The result is a vector of pairs `(Q, P)` of a primary component `Q`
 and its radical `P`, without redundant components.
 
+Over `QQ`, some intermediate results for zero-dimensional ideals are computed
+with msolve; they are verified exactly before they are used, see the section
+"Verification of results over `QQ`" of the documentation of primary
+decomposition.
+
 # Examples
 ```jldoctest
 julia> R, (x, y, z) = polynomial_ring(QQ, [:x, :y, :z]);

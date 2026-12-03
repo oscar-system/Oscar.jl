@@ -72,6 +72,11 @@ component and `P` its radical (the associated prime). The decomposition is
 irredundant: no component can be removed without changing the intersection.
 The base field of the polynomial ring has to be `QQ` or a finite field.
 
+Over `QQ`, some intermediate results for zero-dimensional ideals are computed
+with msolve; they are verified exactly before they are used, see the section
+"Verification of results over `QQ`" of the documentation of primary
+decomposition.
+
 # Examples
 ```jldoctest
 julia> R, (x, y, z) = polynomial_ring(QQ, [:x, :y, :z]);
@@ -171,6 +176,11 @@ end
 
 Compute the minimal associated primes of `I` with the algorithm of Gianni,
 Trager and Zacharias.
+
+Over `QQ`, some intermediate results for zero-dimensional ideals are computed
+with msolve; they are verified exactly before they are used, see the section
+"Verification of results over `QQ`" of the documentation of primary
+decomposition.
 
 # Examples
 ```jldoctest

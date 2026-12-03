@@ -259,6 +259,16 @@ function _pd_try_shape_primes(I::MPolyIdeal)
   return [P for (_, P) in _pd_shape_decomposition(I, G; primary=false, bases=false)]
 end
 
+# ---------------------------------------------------------------------------
+# Use of msolve over `QQ`. The following two functions are the only places where
+# results of msolve (through AlgebraicSolving.jl) are used. msolve computes
+# multi-modularly without proving its results, so each result is verified exactly
+# here, and `nothing` is returned if this fails or msolve throws an error; the
+# callers then continue with the exact algorithms of Singular. So msolve affects
+# only the running time, never the result. See also the section "Verification
+# of results over `QQ`" in `docs/src/primary_decomposition.md`.
+# ---------------------------------------------------------------------------
+
 # The degree reverse lexicographical Groebner basis of the component `J` of `I` in
 # `_pd_shape_decomposition` given by the univariate polynomial `f`, or `nothing`.
 # The lexicographical basis of `J` can have huge coefficients over `QQ`, which makes
