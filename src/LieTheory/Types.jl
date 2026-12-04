@@ -13,6 +13,7 @@ See [`root_system(::ZZMatrix)`](@ref) for the constructor.
 """
 @attributes mutable struct RootSystem
   cartan_matrix::ZZMatrix # (generalized) Cartan matrix
+  cartan_matrix_hash::UInt # cached, as every element hash needs it
   positive_roots::Vector #::Vector{RootSpaceElem} (cyclic reference)
   positive_roots_map::Dict{QQMatrix,Int}
   positive_coroots::Vector #::Vector{DualRootSpaceElem} (cyclic reference)
@@ -30,7 +31,7 @@ See [`root_system(::ZZMatrix)`](@ref) for the constructor.
     pos_roots, pos_coroots, refl = _positive_roots_and_reflections(mat)
     finite = count(iszero, refl) == nrows(mat)
 
-    R = new(mat)
+    R = new(mat, hash(mat))
     R.positive_roots = map(r -> RootSpaceElem(R, r), pos_roots)
     R.positive_roots_map = Dict(
       (coefficients(root), ind) for

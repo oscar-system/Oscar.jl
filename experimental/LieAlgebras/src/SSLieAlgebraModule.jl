@@ -184,10 +184,10 @@ julia> L = lie_algebra(QQ, :A, 3);
 
 julia> dominant_character(L, [2, 1, 0])
 Dict{WeightLatticeElem, Int64} with 4 entries:
+  2*w_1 + w_2 => 1
   0           => 3
   2*w_2       => 1
   w_1 + w_3   => 2
-  2*w_1 + w_2 => 1
 ```
 
 ```jldoctest; filter = Main.Oscar.doctestfilter_hash_changes_in_1_13()
@@ -195,8 +195,8 @@ julia> R = root_system(:B, 3);
 
 julia> dominant_character(R, 2 * fundamental_weight(R, 1) + fundamental_weight(R, 3))
 Dict{WeightLatticeElem, Int64} with 4 entries:
-  w_2 + w_3   => 1
   2*w_1 + w_3 => 1
+  w_2 + w_3   => 1
   w_1 + w_3   => 3
   w_3         => 6
 ```
@@ -303,16 +303,16 @@ julia> L = lie_algebra(QQ, :A, 3);
 
 julia> character(L, [2, 0, 0])
 Dict{WeightLatticeElem, Int64} with 10 entries:
+  w_1 - w_2 + w_3  => 1
+  -w_2             => 1
   -2*w_3           => 1
   -2*w_2 + 2*w_3   => 1
   2*w_1            => 1
   -2*w_1 + 2*w_2   => 1
-  -w_1 + w_3       => 1
   w_2              => 1
-  w_1 - w_2 + w_3  => 1
-  w_1 - w_3        => 1
   -w_1 + w_2 - w_3 => 1
-  -w_2             => 1
+  w_1 - w_3        => 1
+  -w_1 + w_3       => 1
 ```
 
 ```jldoctest; filter = Main.Oscar.doctestfilter_hash_changes_in_1_13()
@@ -320,14 +320,14 @@ julia> R = root_system(:B, 3);
 
 julia> character(R, fundamental_weight(R, 3))
 Dict{WeightLatticeElem, Int64} with 8 entries:
-  -w_1 + w_2 - w_3 => 1
   w_1 - w_3        => 1
+  -w_1 + w_2 - w_3 => 1
+  -w_3             => 1
+  -w_1 + w_3       => 1
   -w_2 + w_3       => 1
   w_3              => 1
   w_2 - w_3        => 1
-  -w_3             => 1
   w_1 - w_2 + w_3  => 1
-  -w_1 + w_3       => 1
 ```
 """
 function character(
@@ -577,11 +577,11 @@ julia> L = lie_algebra(QQ, :A, 2);
 
 julia> demazure_character(L, [1, 1], [2, 1])
 Dict{WeightLatticeElem, Int64} with 5 entries:
-  2*w_1 - w_2  => 1
-  w_1 + w_2    => 1
-  0            => 1
   -w_1 + 2*w_2 => 1
+  2*w_1 - w_2  => 1
   -2*w_1 + w_2 => 1
+  0            => 1
+  w_1 + w_2    => 1
 ```
 
 ```jldoctest; filter = Main.Oscar.doctestfilter_hash_changes_in_1_13()
@@ -589,9 +589,9 @@ julia> R = root_system(:B, 3);
 
 julia> demazure_character(R, fundamental_weight(R, 2), weyl_group(R)([1, 2, 3]))
 Dict{WeightLatticeElem, Int64} with 4 entries:
+  w_1 - w_2 + 2*w_3 => 1
   w_1 + w_2 - 2*w_3 => 1
   w_1               => 1
-  w_1 - w_2 + 2*w_3 => 1
   w_2               => 1
 ```
 """

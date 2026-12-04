@@ -183,7 +183,7 @@ function Base.hash(R::RootSystem, h::UInt)
   # even though we don't have a == method for RootSystem, we add a hash method
   # to make hashing of objects depending on a RootSystem more deterministic
   b = 0xeb5362118dea2a0e % UInt
-  h = hash(cartan_matrix(R), h)
+  h = hash(R.cartan_matrix_hash, h)
   return xor(b, h)
 end
 
