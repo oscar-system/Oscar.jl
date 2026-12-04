@@ -59,12 +59,13 @@ end
 ################################################################################
 # Serialization info
 
-function serialization_version_info(obj::AbstractDict{Symbol, Any})
-  ns = obj[:_ns]
+function serialization_version_info(ns_dict::AbstractDict{Symbol, Any})
+  ns = ns_dict[:_ns]
   version_info = ns[:Oscar][2]
   return version_number(version_info)
 end
 
+serialization_version_info(obj::JSON.LazyValue) = version_number(obj[:_ns][:Oscar][2][])
 function version_number(v_number::String)
   return VersionNumber(v_number)
 end
@@ -121,31 +122,48 @@ function encode_type(::Type{T}) where T
   )
 end
 
+function node_is_string(s::DeserializerState)::Bool
+  s.obj isa JSON.LazyValue || return false
+  return JSON.gettype(s.obj) == JSON.JSONTypes.STRING
+end
+
+function node_is_array(s::DeserializerState)::Bool
+  s.obj isa JSON.LazyValue || return false
+  return JSON.gettype(s.obj) == JSON.JSONTypes.ARRAY
+end
+
+function node_is_object(s::DeserializerState)::Bool
+  s.obj isa JSON.LazyValue || return false
+  return JSON.gettype(s.obj) == JSON.JSONTypes.OBJECT
+end
+
 function decode_type(s::String)
   return get(reverse_type_map, s) do
     error("unsupported type '$s' for decoding")
   end
 end
 
-function decode_type(s::DeserializerState)
-  if s.obj isa String
-    uuid = tryparse(UUID, s.obj)
+function decode_type(s::DeserializerState)::Type
+  if node_is_string(s)
+    str = load_json(s, String)
+    uuid = tryparse(UUID, str)
     if !isnothing(uuid)
-      if isnothing(s.refs)
+      if isempty(s.refs)
         return typeof(global_serializer_state.id_to_obj[uuid])
       end
-      id = s.obj
-      s.obj = s.refs[Symbol(id)]
+      lazy_obj = s.obj
+      s.obj = s.refs[uuid]
       T = decode_type(s)
-      s.obj = id
-      return T
+      s.obj = lazy_obj
+      result = T
+    else
+      result = decode_type(str)
     end
-    obj = decode_type(s.obj)
-    obj isa AbstractDict && return obj["default"]
-    return obj
+    result isa AbstractDict && return result["default"]
+    return result
   end
 
-  if type_key in keys(s.obj)
+  if haskey(s, type_key)
     return load_node(s, type_key) do
       obj = decode_type(s)
       obj isa AbstractDict && return obj["default"]
@@ -153,11 +171,12 @@ function decode_type(s::DeserializerState)
     end
   end
 
-  if :name in keys(s.obj)
-    if :_instance in keys(s.obj)
-      return get(reverse_type_map[s.obj[:name]], s.obj[:_instance]) do
-        unsupported_instance = s.obj[:_instance]
-        error("unsupported instance '$unsupported_instance' for decoding")
+  if haskey(s, :name)
+    if haskey(s, :_instance)
+      name = load_node(s, :name) do; load_json(s, String); end
+      instance = load_node(s, :_instance) do; load_json(s, String); end
+      return get(reverse_type_map[name], instance) do
+        error("unsupported instance '$instance' for decoding")
       end
     else
       return load_node(s, :name) do
@@ -167,6 +186,7 @@ function decode_type(s::DeserializerState)
       end
     end
   end
+  error("cannot decode type from $(s.obj)")
 end
 
 ################################################################################
@@ -227,12 +247,12 @@ details and examples.
 """
 type_and_params(obj::T) where T = TypeAndParams(T, nothing)
 
-function Base.show(io::IO, tp::TypeAndParams{T, Tuple}) where T
+function Base.show(io::IO, tp::TypeAndParams{T, <:Tuple}) where T
   if is_terse(io)
-    print(io, "Type parameters for $T")
+    print(io, "Type and parameters for $T")
   else
     io = pretty(io)
-    print(io, "Type parameters for $T")
+    print(io, "Type and parameters for $T")
     for param in params(tp)
       println(io, "")
       print(terse(io), Lowercase(), param)
@@ -242,10 +262,10 @@ end
 
 function Base.show(io::IO, tp::TypeAndParams{T, S}) where {T, S}
   if is_terse(io)
-    print(io, "Type parameters for $T")
+    print(io, "Type and parameters for $T")
   else
     io = pretty(io)
-    print(io, "Type parameters for $T ")
+    print(io, "Type and parameters for $T ")
     print(terse(io), Lowercase(), params(tp))
   end
 end
@@ -406,8 +426,8 @@ end
 function load_type_array_params(s::DeserializerState)
   load_array_node(s) do _
     T = decode_type(s)
-    if s.obj isa String
-      !isnothing(tryparse(UUID, s.obj)) && return load_ref(s)
+    if node_is_string(s)
+      !isnothing(tryparse(UUID, load_json(s, String))) && return load_ref(s)
       return TypeAndParams(T, nothing)
     end
     haskey(s, type_key) && return load_typed_object(s)
@@ -416,40 +436,36 @@ function load_type_array_params(s::DeserializerState)
 end
 
 function load_type_and_params(s::DeserializerState, T::Type)
-  if s.obj isa String
-    val = s.obj
+  if node_is_string(s)
+    val = load_json(s, String)
     !isnothing(tryparse(UUID, val)) && return TypeAndParams(T, load_ref(s))
     return TypeAndParams(T, nothing)
   end
   if haskey(s, :params)
     load_node(s, :params) do
-      if (s.obj isa JSON3.Array || s.obj isa Vector)
+      if node_is_array(s)
         p = load_type_array_params(s)
-      elseif s.obj isa String || haskey(s, :params)
+      elseif node_is_string(s) || haskey(s, :params)
         U = decode_type(s)
         if Base.issingletontype(U)
           p = U()
-        elseif s.obj isa String && !isnothing(tryparse(UUID, s.obj))
-          # a reference: the param is the referenced object itself
-          p = load_ref(s)
         else
-          # a nested type node: keep its type, matching `type_and_params`
-          p = load_type_and_params(s, U)
+          p = params(load_type_and_params(s, U))
         end
       # handle cases where type_and_params is a dict of params
       elseif !haskey(s, type_key)
         pairs_vec = Pair{Symbol, Any}[]
-        for k in keys(s.obj)
+        for k in propertynames(s.obj)
           v = load_node(s, k) do
-            if (s.obj isa JSON3.Array || s.obj isa Vector)
+            if node_is_array(s)
               return load_type_array_params(s)
             end
             if haskey(s, type_key)
               return load_typed_object(s)
             end
             U = decode_type(s)
-            if s.obj isa String
-              uuid_str = s.obj
+            if node_is_string(s)
+              uuid_str = load_json(s, String)
               !isnothing(tryparse(UUID, uuid_str)) && return load_ref(s)
               return TypeAndParams(U, nothing)
             end
@@ -486,7 +502,7 @@ function load_typed_object(s::DeserializerState; override_params::Any = nothing)
     tp = load_type_and_params(s, T, type_key)
     tp = TypeAndParams(type(tp), override_params)
   else
-    s.obj isa String && !isnothing(tryparse(UUID, s.obj)) && return load_ref(s)
+    node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String))) && return load_ref(s)
     tp = load_type_and_params(s, T, type_key)
   end
   Base.issingletontype(type(tp)) && return type(tp)()
@@ -584,7 +600,7 @@ function load_attrs(s::DeserializerState, obj::T) where T
   !with_attrs(s) && return
 
   haskey(s, :attrs) && load_node(s, :attrs) do
-    for attr in keys(s.obj)
+    for attr in propertynames(s.obj)
       set_attribute!(obj, attr, load_typed_object(s, attr))
     end
   end
@@ -903,8 +919,8 @@ end
 
 function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_attrs::Bool)
   s = deserializer_open(io, serializer, with_attrs)
-  if :id in keys(s.obj)
-    id = UUID(s.obj[:id])
+  if :id in propertynames(s.obj)
+    id = JSON.parse(s.obj[:id], UUID)
     if haskey(global_serializer_state.id_to_obj, id)
       return global_serializer_state.id_to_obj[id]
     end
@@ -912,11 +928,11 @@ function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_att
 
   # handle different namespaces
   polymake_obj = load_node(s) do
-    @req :_ns in keys(s.obj) "Namespace is missing"
+    @req :_ns in propertynames(s.obj) "Namespace is missing"
     outer_obj = s.obj
     load_node(s, :_ns) do
-      if :polymake in keys(s.obj)
-        return load_from_polymake(Dict(outer_obj))
+      if :polymake in propertynames(s.obj)
+        return load_from_polymake(JSON.parse(outer_obj; dicttype=Dict{Symbol, Any}))
       end
     end
   end
@@ -925,7 +941,7 @@ function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_att
   end
 
   load_node(s, :_ns) do
-    @req :Oscar in keys(s.obj) "Not an Oscar object"
+    @req :Oscar in propertynames(s.obj) "Not an Oscar object"
   end
 
   # deal with upgrades
@@ -939,8 +955,7 @@ function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_att
   # by hash characters rather than by upgrade state, which can wrongly skip upgrades.
   if effective_upgrade_version(file_version) < version(last(upgrade_scripts))
     # we need a mutable dictionary
-    jsondict = copy(s.obj)
-    jsondict = upgrade(file_version, jsondict)
+    jsondict = upgrade(file_version, load_json(s, Dict{Symbol, Any}))
     jsondict_str = JSON.json(jsondict)
     s = deserializer_open(IOBuffer(jsondict_str),
                           serializer,
@@ -951,7 +966,7 @@ function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_att
     loaded = do_load(s)
     if haskey(s, :id)
       load_node(s, :id) do
-        id = UUID(s.obj)
+        id = load_json(s, UUID)
         global_serializer_state.obj_to_id[loaded] = id
         global_serializer_state.id_to_obj[id] = loaded
       end

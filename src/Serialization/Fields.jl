@@ -19,7 +19,7 @@ end
 
 function load_object(s::DeserializerState, ::Type{fpField})
   load_node(s) do
-    return fpField(parse(UInt64, s.obj))
+    return fpField(parse(UInt64, load_json(s, String)))
   end::fpField
 end
 
@@ -33,7 +33,7 @@ end
 function load_object(s::DeserializerState, tp::TypeAndParams{fpFieldElem, fpField})
   F = params(tp)
   load_node(s) do
-    return F(parse(UInt64, s.obj))
+    return F(parse(UInt64, load_json(s, String)))
   end::fpFieldElem
 end
 
@@ -47,7 +47,7 @@ end
 
 function load_object(s::DeserializerState, ::Type{FpField})
   load_node(s) do
-    FpField(parse(ZZRingElem, s.obj))
+    FpField(parse(ZZRingElem, load_json(s, String)))
   end::FpField
 end
 
@@ -61,7 +61,7 @@ end
 function load_object(s::DeserializerState, tp::TypeAndParams{FpFieldElem, FpField})
   F = params(tp)
   load_node(s) do
-    F(parse(ZZRingElem, s.obj))
+    F(parse(ZZRingElem, load_json(s, String)))
   end::FpFieldElem
 end
 
@@ -206,7 +206,7 @@ function load_object(s::DeserializerState,
                      tp::TypeAndParams{<:NonSimpleNumField, <:PolyRing})
   def_pols = load_object(s, TypeAndParams(Vector{PolyRingElem}, params(tp)), :def_pols)
   vars = load_node(s, :vars) do
-    return map(Symbol, s.obj)
+    return load_json(s, Vector{Symbol})
   end
   # fix since numberfield doesn't accept PolyRingElem vectors
   array_pols = Array{typeof(def_pols[1]), 1}(def_pols)
@@ -367,7 +367,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{ArbFieldElem, ArbFi
   parent = params(tp)
   r = ArbFieldElem()
   load_node(s) do
-    str = s.obj
+    str = load_json(s, String)
     @ccall Nemo.libflint.arb_load_str(r::Ref{ArbFieldElem}, str::Ptr{UInt8})::Cint
   end
   r.parent = parent
@@ -565,10 +565,10 @@ end
 
 function load_object(s::DeserializerState, ::Type{PadicField})
   prime_num = load_node(s, :prime) do
-    return parse(ZZRingElem, s.obj)
+    return parse(ZZRingElem, load_json(s, String))
   end
   precision = load_node(s, :precision) do
-    return parse(Int64, s.obj)
+    return parse(Int64, load_json(s, String))
   end
   return PadicField(prime_num, precision)
 end
