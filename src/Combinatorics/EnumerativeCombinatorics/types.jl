@@ -216,7 +216,7 @@ mutable struct PartitionsFixedNumPartsAndValuesState{T<:IntegerUnion, W<:Integer
   C::Vector{Int}    # C[l] = number of parts available with values in v[1:l - 1]
   sums::Vector{W}   # sums[l] = sum of these parts
   minsums::Vector{W}
-  overflow::Bool    # whether some maxsum exceeds typemax(W)
+  capped::Int       # first level on which some maxsum exceeds typemax(W), or r + 1
 end
 
 # Iterator type: partitions of n with values in v

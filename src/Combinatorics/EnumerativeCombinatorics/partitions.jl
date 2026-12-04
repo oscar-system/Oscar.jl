@@ -525,8 +525,12 @@ function partitions(n::T, v::Vector{T}) where T <: IntegerUnion
 end
 
 function partitions(n::T, v::Vector{T}, mu::Vector{S}) where {T <: IntegerUnion, S <: IntegerUnion}
-  return PartitionsFixedValues(n, v, convert(Vector{Int}, mu))
+  return PartitionsFixedValues(n, v, _int_multiplicities(mu))
 end
+
+# Multiplicities above typemax(Int) act like typemax(Int), as the number of
+# parts is an Int. Clamping at 0 keeps nonpositive ones for the argument check.
+_int_multiplicities(mu::Vector) = Int[clamp(m, 0, typemax(Int)) for m in mu]
 
 base(P::PartitionsFixedValues) = P.n
 parts_min(P::PartitionsFixedValues) = P.kmin
@@ -564,7 +568,7 @@ end
 end
 
 function partitions(n::T, k::IntegerUnion, v::Vector{T}, mu::Vector{S}) where {T <: IntegerUnion, S <: IntegerUnion}
-  return PartitionsFixedNumPartsAndValues(n, Int(k), v, convert(Vector{Int}, mu))
+  return PartitionsFixedNumPartsAndValues(n, Int(k), v, _int_multiplicities(mu))
 end
 
 base(P::PartitionsFixedNumPartsAndValues) = P.n
@@ -662,16 +666,16 @@ function _max_sum_capped(C::Vector{Int}, w::Vector, l::Int, t::Int, ::Type{U}) w
   return m
 end
 
-# maxsum(l, t) for 0 <= t <= C[l + 1]: all available parts with values in
-# w[p + 1:l] and the rest from w[p], capped. Unless st.overflow, every maxsum
-# fits into W, so the wrapped differences of the prefix sums are exact.
+# maxsum(l, t) for 0 <= t <= min(k, C[l + 1]): all available parts with values
+# in w[p + 1:l] and the rest from w[p], capped. Below level st.capped, every
+# maxsum fits into W, so the wrapped differences of the prefix sums are exact.
 @inline function _max_sum(st::PartitionsFixedNumPartsAndValuesState{T, W}, l::Int, t::Int) where {T, W}
   @inbounds begin
     C = st.C
     w = st.w
     sums = st.sums
     t == 0 && return zero(W)
-    st.overflow && return @noinline _max_sum_capped(C, w, l, t, W)
+    l >= st.capped && return @noinline _max_sum_capped(C, w, l, t, W)
     rest = C[l + 1] - t
     p = _search_down(C, rest, l)
     return sums[l + 1] - sums[p + 1] + (C[p + 1] - rest) * w[p]
@@ -690,8 +694,8 @@ function _initial_state(P::PartitionsFixedNumPartsAndValues{T}) where T
   # can be of a type narrower than n. Values above n never occur. Capping at
   # div(n, v[l]) keeps every product c * w[l] at most n. The prefix sums may
   # wrap around.
-  w = convert(Vector{W}, v)
   r = searchsortedlast(v, n)
+  w = T === W ? v : W[v[l] for l in 1:r]
   C = zeros(Int, r + 1)
   sums = zeros(W, r + 1)
   for l in 1:r
@@ -708,9 +712,25 @@ function _initial_state(P::PartitionsFixedNumPartsAndValues{T}) where T
 
   # maxsum(r, k) bounds every maxsum and minsum. Computing it in a wider type
   # tells whether it exceeds typemax(W).
-  M = _max_sum_capped(C, w, r, k, W <: Base.BitInteger ? widen(W) : W)
+  U = W <: Base.BitInteger ? widen(W) : W
+  M = _max_sum_capped(C, w, r, k, U)
   M < n && return nothing
-  overflow = W <: Base.BitInteger && M > typemax(W)
+
+  # The largest maxsum on level l, maxsum(l, min(k, C[l + 1])), increases with
+  # l. Find the first level where it exceeds typemax(W), by bisection.
+  capped = r + 1
+  if W <: Base.BitInteger && M > typemax(W)
+    lo = 0
+    capped = r
+    while capped - lo > 1
+      mid = (lo + capped) >> 1
+      if _max_sum_capped(C, w, mid, min(k, C[mid + 1]), U) > typemax(W)
+        capped = mid
+      else
+        lo = mid
+      end
+    end
+  end
 
   # minsums[t + 1] = minsum(t), capped
   minsums = Vector{W}(undef, k + 1)
@@ -726,7 +746,7 @@ function _initial_state(P::PartitionsFixedNumPartsAndValues{T}) where T
   # Not zeros(T, k), as zero(T) need not exist, e.g. for T = Union{Int8, UInt8}
   x = Vector{T}(undef, k)
   d = min(k, r)
-  return PartitionsFixedNumPartsAndValuesState{T, W}(x, w, zeros(Int, d), zeros(Int, d), 0, k, W(n), C, sums, minsums, overflow)
+  return PartitionsFixedNumPartsAndValuesState{T, W}(x, w, zeros(Int, d), zeros(Int, d), 0, k, W(n), C, sums, minsums, capped)
 end
 
 # Return the largest i <= hi with a[i] <= y, or 0 if there is none, for sorted a.

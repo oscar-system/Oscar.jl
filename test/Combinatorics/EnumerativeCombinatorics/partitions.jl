@@ -228,6 +228,9 @@
     @test collect(partitions(2big(typemax(Int)), 2, Integer[typemax(Int)], [2])) == [partition(Integer[typemax(Int), typemax(Int)])]
     v = Union{Int8, UInt8}[Int8(1), UInt8(2)]
     @test collect(partitions(Int8(3), 2, v, [1, 1])) == [partition(v[[2, 1]])]
+    @test collect(partitions(1, 1, [1], [big(1) << 100])) == [partition([1])]
+    @test collect(partitions(1, [1], [big(1) << 100])) == [partition([1])]
+    @test_throws ArgumentError partitions(1, 1, [1], [-big(1) << 100])
     m = div(typemax(UInt), 2)
     @test collect(partitions(typemax(UInt), [m, m + 1, m + 2], [1, 1, 1])) == [partition([m + 1, m])]
     m = div(typemax(Int), 40)
