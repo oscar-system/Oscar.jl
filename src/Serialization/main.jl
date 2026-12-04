@@ -66,8 +66,6 @@ function serialization_version_info(ns_dict::AbstractDict{Symbol, Any})
 end
 
 serialization_version_info(obj::JSON.LazyValue) = version_number(obj[:_ns][:Oscar][2][])
-
-
 function version_number(v_number::String)
   return VersionNumber(v_number)
 end
