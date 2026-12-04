@@ -330,7 +330,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{SubPcGroup, PcGroup
   fullpcgs = GAP.getbangproperty(elfam, :DefiningPcgs)::GapObj
   load_node(s) do
     generators = load_object(s, Vector{Vector{Int}}, :gens)
-    Ggens =[Oscar.group_element(parent_group, GAP.Globals.PcElementByExponentsNC(fullpcgs, GapObj(x, true))::GapObj)
+    Ggens = [Oscar.group_element(parent_group, GAP.Globals.PcElementByExponentsNC(fullpcgs, GapObj(x, true))::GapObj)
              for x in generators]
     return sub(parent_group, Ggens)[1]
   end
