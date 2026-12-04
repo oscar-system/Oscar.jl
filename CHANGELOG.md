@@ -60,14 +60,17 @@ which we think might affect some users directly.
 #### Performance improvements or improved testing
 
 - [#6151](https://github.com/oscar-system/Oscar.jl/pull/6151) Improve FTheoryTools performance and model-data safety
-PR number 6162 appears not to have a release notes section! Please checkthat the body containes a second level heading (starting with `##`) named `Release notes`, and have the entries as lists.
+- [#6162](https://github.com/oscar-system/Oscar.jl/pull/6162) Document random-number generator keywords consistently across the `FTheoryTools` docu.
+- [#6162](https://github.com/oscar-system/Oscar.jl/pull/6162) Forward the flux-family algorithm and random source through wrapper functions and cached delegates.
+- [#6162](https://github.com/oscar-system/Oscar.jl/pull/6162) While symbols should be used by default to select algorithms, we used strings before (in our FTheoryTools paper for instance); restore support for algorithm selection via strings, but inform users about its deprecation.
 - [#6170](https://github.com/oscar-system/Oscar.jl/pull/6170) FTheoryTools: Refresh zero-section class after toric blowups
-PR number 6171 appears not to have a release notes section! Please checkthat the body containes a second level heading (starting with `##`) named `Release notes`, and have the entries as lists.
+- [#6171](https://github.com/oscar-system/Oscar.jl/pull/6171) Cautiously initialize and copy exceptional divisor and exceptional classes information. Also, do not return a default value when missing; rather raise an error.
 - [#6222](https://github.com/oscar-system/Oscar.jl/pull/6222) Streamline and accelerate FTheoryTools resolutions
 
 #### Miscellaneous changes
 
-PR number 6149 appears not to have a release notes section! Please checkthat the body containes a second level heading (starting with `##`) named `Release notes`, and have the entries as lists.
+- [#6149](https://github.com/oscar-system/Oscar.jl/pull/6149) Keep resolution recipes and exceptional-divisor metadata isolated from derived models.
+- [#6149](https://github.com/oscar-system/Oscar.jl/pull/6149) Preserve affine offsets when constructing flux instances from empty coefficient lists.
 - [#6216](https://github.com/oscar-system/Oscar.jl/pull/6216) Fix G4Flux hashing after hypersurface restriction
 
 ### Groups
@@ -135,7 +138,7 @@ PR number 6149 appears not to have a release notes section! Please checkthat the
 
 #### Performance improvements or improved testing
 
-PR number 5949 appears not to have a release notes section! Please checkthat the body containes a second level heading (starting with `##`) named `Release notes`, and have the entries as lists.
+- [#5949](https://github.com/oscar-system/Oscar.jl/pull/5949) Refactor the code for computing primitive extensions and primitive embeddings of integer lattices, with major improvements on decision time
 
 #### Miscellaneous changes
 
