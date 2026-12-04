@@ -204,8 +204,7 @@ end
 
 function load_object(s::DeserializerState,
                      tp::TypeAndParams{<:NonSimpleNumField, <:PolyRing})
-  p = params(tp)
-  def_pols = load_object(s, TypeAndParams(Vector{PolyRingElem}, p), :def_pols)
+  def_pols = load_object(s, TypeAndParams(Vector{PolyRingElem}, params(tp)), :def_pols)
   vars = load_node(s, :vars) do
     return load_json(s, Vector{Symbol})
   end

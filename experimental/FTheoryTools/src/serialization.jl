@@ -135,7 +135,7 @@ function Serialization.load_attrs(
   !with_attrs(s) && return nothing
 
   haskey(s, :attrs) && load_node(s, :attrs) do
-    serialized_attributes = propertynames(s.obj)
+    serialized_attributes = keys(s.obj)
     for old_name in serialized_attributes
       new_name = get(LEGACY_FTHEORY_MODEL_ATTRIBUTE_NAMES, old_name, old_name)
       old_name != new_name && new_name in serialized_attributes && continue
@@ -223,12 +223,7 @@ function _maybe_load(
   s::DeserializerState, ::Type{T}, key::Symbol, tp::TypeAndParams
 ) where {S,T<:Dict{String,S}}
   if haskey(s, key)
-    val = tp[key]
-    if val isa TypeAndParams
-      return load_object(s, val, key)
-    end
-    dict_params = val isa Dict ? val : Dict(:key_params => nothing, :value_params => val)
-    return load_object(s, TypeAndParams(T, dict_params), key)
+    return load_object(s, TypeAndParams(T, params(tp[key])), key)
   end
   return T()
 end

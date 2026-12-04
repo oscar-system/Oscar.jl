@@ -106,11 +106,6 @@ cases = [
               @test gens(gb) == gens(loaded_gb)
               @test ordering(gb) == ordering(loaded_gb)
             end
-
-            test_save_load_roundtrip(path, gb; params=Oscar.Serialization.params(Oscar.type_and_params(gb))) do loaded_gb
-              @test gens(gb) == gens(loaded_gb)
-              @test ordering(gb) == ordering(loaded_gb)
-            end
           end
         end
       end

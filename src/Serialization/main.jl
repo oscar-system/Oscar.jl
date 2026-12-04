@@ -167,7 +167,9 @@ function decode_type(s::DeserializerState)::Type
 
   if haskey(s, type_key)
     return load_node(s, type_key) do
-      decode_type(s)
+      obj = decode_type(s)
+      obj isa AbstractDict && return obj["default"]
+      return obj
     end
   end
 
@@ -180,7 +182,9 @@ function decode_type(s::DeserializerState)::Type
       end
     else
       return load_node(s, :name) do
-        decode_type(s)
+        obj = decode_type(s)
+        obj isa AbstractDict && return obj["default"]
+        return obj
       end
     end
   end
@@ -222,7 +226,7 @@ end
 TypeAndParams(T::Type, args::Pair...) = TypeAndParams(T, args)
 
 params(tp::TypeAndParams) = tp.params
-type(tp::TypeAndParams) = tp.type
+Oscar.type(tp::TypeAndParams) = tp.type
 
 function Base.getindex(tp::TypeAndParams{T, <:Tuple{Vararg{Pair}}}, key::Symbol) where T
   for (k, v) in tp.params
@@ -529,6 +533,58 @@ load_object(s::DeserializerState, tp::TypeAndParams{Vector{T}, Nothing}) where T
 load_object(s::DeserializerState, tp::TypeAndParams{Matrix{T}, Nothing}) where T = load_object(s, Matrix{T})
 load_object(s::DeserializerState, tp::TypeAndParams{Array{T, N}, Nothing}) where {T, N} = load_object(s, Array{T, N})
 load_object(s::DeserializerState, tp::TypeAndParams{Set{T}, Nothing}) where T = load_object(s, Set{T})
+
+################################################################################
+# Backwards compatibility with the `load_object(s, T, params)` convention
+#
+# External code may still define `load_object(s, ::Type{<:T}, params)` and call
+# `load_object(s, T, params)` or `load(file; params=...)` with the old
+# representation of the parameters: a `Dict{Symbol, Any}` for named parameters
+# and a `Type` for type-only parameters.
+
+# old -> new representation of parameters
+_modern_params(p::Dict{Symbol}) = Tuple(k => _modern_params(v) for (k, v) in p)
+_modern_params(p::Type) = TypeAndParams(p, nothing)
+_modern_params(p::Tuple) = map(_modern_params, p)
+_modern_params(p::NamedTuple) = map(_modern_params, p)
+_modern_params(p) = p
+
+# new -> old representation of parameters
+_legacy_params(p::Tuple{Vararg{Pair}}) = Dict{Symbol, Any}(k => _legacy_params(v) for (k, v) in p)
+_legacy_params(tp::TypeAndParams{T, Nothing}) where T = T
+_legacy_params(tp::TypeAndParams) = _legacy_params(params(tp))
+_legacy_params(p::Tuple) = map(_legacy_params, p)
+_legacy_params(p::NamedTuple) = map(_legacy_params, p)
+_legacy_params(p) = p
+
+# calls with the old convention
+load_object(s::DeserializerState, T::Type, params::Any) =
+  load_object(s, TypeAndParams(T, _modern_params(params)))
+
+function load_object(s::DeserializerState, T::Type, params::Any,
+                     key::Union{Symbol, Int})
+  load_node(s, key) do
+    load_object(s, T, params)
+  end
+end
+
+# methods that match `load_object(s, T, legacy)` without being a legacy definition
+const _legacy_call_shims = (
+  which(load_object, Tuple{DeserializerState, Type, Any}),
+  which(load_object, Tuple{DeserializerState, Type, Symbol}),
+)
+
+# definitions with the old convention: when no method takes the `TypeAndParams`,
+# fall back to a `load_object(s, ::Type{<:T}, params)` method, if there is one
+function load_object(s::DeserializerState, tp::TypeAndParams{T, S}) where {T, S}
+  legacy = _legacy_params(params(tp))
+  if !(which(load_object, Tuple{typeof(s), Type{T}, typeof(legacy)}) in _legacy_call_shims)
+    return load_object(s, T, legacy)
+  end
+  modern = _modern_params(params(tp))
+  modern === params(tp) && throw(MethodError(load_object, (s, tp)))
+  return load_object(s, TypeAndParams(T, modern))
+end
 
 ################################################################################
 # serializing attributes
@@ -901,7 +957,6 @@ function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_att
   # by hash characters rather than by upgrade state, which can wrongly skip upgrades.
   if effective_upgrade_version(file_version) < version(last(upgrade_scripts))
     # we need a mutable dictionary
-    #jsondict = copy(s.obj[])
     jsondict = upgrade(file_version, load_json(s, Dict{Symbol, Any}))
     jsondict_str = JSON.json(jsondict)
     s = deserializer_open(IOBuffer(jsondict_str),
@@ -1022,7 +1077,7 @@ defined by
 
 julia> tp = type_and_params(psi);
 
-julia> load("phi.mrdi", type_and_params(psi))
+julia> load("phi.mrdi", tp)
 Ring homomorphism
   from multivariate polynomial ring in 2 variables over QQ
   to multivariate polynomial ring in 2 variables over QQ
@@ -1080,6 +1135,8 @@ end
 
 function load(io::IO; params::Any=nothing, type::Any=nothing,
               serializer::OscarSerializer=JSONSerializer(), with_attrs::Bool=true)
+  # backwards compatibility: the `params` keyword used to take a `TypeAndParams`
+  params isa TypeAndParams && return load(io, params; serializer, with_attrs)
   _load_with_state(io, serializer, with_attrs) do s
     if type !== nothing
       U = load_node(s, type_key) do
@@ -1100,19 +1157,9 @@ function load(io::IO; params::Any=nothing, type::Any=nothing,
   end
 end
 
-function load(filename::String, tp::TypeAndParams; kwargs...)
-  if endswith(filename, ".gz")
-    open(CodecZlib.GzipDecompressorStream, filename) do file
-      return load(file, tp; kwargs...)
-    end
-  else
-    open(filename) do file
-      return load(file, tp; kwargs...)
-    end
-  end
-end
-
-function load(filename::String; serializer::OscarSerializer=JSONSerializer(), kwargs...)
+# `args` is empty or a single `TypeAndParams`
+function load(filename::String, args::TypeAndParams...;
+              serializer::OscarSerializer=JSONSerializer(), kwargs...)
   if serializer isa MultiFileRefSerializer
     if endswith(filename, ".mrdi.gz")
       main_file = filename
@@ -1128,20 +1175,20 @@ function load(filename::String; serializer::OscarSerializer=JSONSerializer(), kw
     compression = endswith(main_file, ".gz") ? :gzip : :none
     if compression == :gzip
       open(CodecZlib.GzipDecompressorStream, main_file) do file
-        return load(file; serializer=MultiFileRefSerializer(prefix, compression), kwargs...)
+        return load(file, args...; serializer=MultiFileRefSerializer(prefix, compression), kwargs...)
       end
     else
       open(main_file) do file
-        return load(file; serializer=MultiFileRefSerializer(prefix), kwargs...)
+        return load(file, args...; serializer=MultiFileRefSerializer(prefix), kwargs...)
       end
     end
   elseif endswith(filename, ".gz")
     open(CodecZlib.GzipDecompressorStream, filename) do file
-      return load(file; serializer=serializer, kwargs...)
+      return load(file, args...; serializer=serializer, kwargs...)
     end
   else
     open(filename) do file
-      return load(file; serializer=serializer, kwargs...)
+      return load(file, args...; serializer=serializer, kwargs...)
     end
   end
 end

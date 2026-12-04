@@ -272,6 +272,7 @@ function load_ref(s::DeserializerState)
   return loaded_ref
 end
 
+
 function Base.isempty(s::DeserializerState)
   return iszero(length(s.obj))
 end
@@ -329,15 +330,12 @@ function load_array_node(f::Function, s::DeserializerState,
                          key::Union{Symbol, Int, Nothing} = nothing;
                          entry_type::Type = Any)
   load_node(s, key) do
-    i = 1
-    result = entry_type[]
-    sizehint!(result, length(s.obj))
-    foreach(s.obj) do v
+    result = map(enumerate(s.obj)) do (i, v)
+      isnothing(v) && return nothing
       s.obj = v
-      push!(result, f(i))
-      i += 1
+      f(i)
     end
-    return result
+    return entry_type === Any ? result : convert(Vector{entry_type}, result)
   end
 end
 

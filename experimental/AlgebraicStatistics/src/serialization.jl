@@ -44,8 +44,10 @@ function save_object(s::SerializerState, d::T) where T <: Union{GraphDict, Graph
   end
 end
 
-function load_object(s::DeserializerState, tp::TypeAndParams{GraphDict, <:Ring})
-  R = params(tp)
+# the params of a `GraphDict` / `GraphTransDict` are the `TypeAndParams` of its values
+function load_object(s::DeserializerState, tp::TypeAndParams{<:GraphDict, <:TypeAndParams{<:MPolyRingElem}})
+  value_tp = params(tp)
+  R = params(value_tp)
   graph_gen_dict = Dict{Union{Int, Edge}, elem_type(R)}()
   load_array_node(s) do _
     key = load_node(s, 1) do
@@ -55,17 +57,15 @@ function load_object(s::DeserializerState, tp::TypeAndParams{GraphDict, <:Ring})
         return load_object(s, Int)
       end
     end
-    graph_gen_dict[key] = load_object(s, TypeAndParams(MPolyRingElem, R), 2)
+    graph_gen_dict[key] = load_object(s, value_tp, 2)
   end
   return GraphDict{elem_type(R)}(graph_gen_dict)
 end
 
-# might need to have more type specification in the future here
-# for now we know that the params are a dict with domain and codomain
-function load_object(s::DeserializerState, tp::TypeAndParams{GraphDict, <:Dict})
-  d = params(tp)
-  cdom = d[:codomain]
-  dom = d[:domain]
+function load_object(s::DeserializerState, tp::TypeAndParams{<:GraphDict, <:TypeAndParams{<:Oscar.MPolyAnyMap}})
+  value_tp = params(tp)
+  cdom = value_tp[:codomain]
+  dom = value_tp[:domain]
   map_type = Oscar.MPolyAnyMap{typeof(dom), typeof(cdom)}
   graph_gen_dict = Dict{Union{Int, Edge}, map_type}()
   load_array_node(s) do _
@@ -76,17 +76,18 @@ function load_object(s::DeserializerState, tp::TypeAndParams{GraphDict, <:Dict})
         return load_object(s, Int)
       end
     end
-    graph_gen_dict[key] = load_object(s, TypeAndParams(Oscar.MPolyAnyMap, d), 2)
+    graph_gen_dict[key] = load_object(s, value_tp, 2)
   end
   return GraphDict{map_type}(graph_gen_dict)
 end
 
-function load_object(s::DeserializerState, tp::TypeAndParams{GraphTransDict, <:Ring})
-  R = params(tp)
+function load_object(s::DeserializerState, tp::TypeAndParams{<:GraphTransDict, <:TypeAndParams{<:MPolyRingElem}})
+  value_tp = params(tp)
+  R = params(value_tp)
   graph_trans_dict = Dict{Tuple{Symbol, Edge}, elem_type(R)}()
   load_array_node(s) do _
     key = load_object(s, Tuple{Symbol, Edge}, 1)
-    graph_trans_dict[key] = load_object(s, TypeAndParams(MPolyRingElem, R), 2)
+    graph_trans_dict[key] = load_object(s, value_tp, 2)
   end
   return GraphTransDict{elem_type(R)}(graph_trans_dict)
 end
@@ -158,7 +159,7 @@ function save_object(s::SerializerState, pm::PhylogeneticModel)
   end
 end
 
-function load_object(s::DeserializerState, tp::TypeAndParams{PhylogeneticModel, <:Tuple{Vararg{Pair}}})
+function load_object(s::DeserializerState, tp::TypeAndParams{<:PhylogeneticModel, <:Tuple{Vararg{Pair}}})
   return PhylogeneticModel(
     tp[:base_field],
     load_object(s, tp[:graph_params], :graph),
@@ -188,7 +189,7 @@ function save_object(s::SerializerState, pm::GroupBasedPhylogeneticModel)
   end
 end
 
-function load_object(s::DeserializerState, tp::TypeAndParams{GroupBasedPhylogeneticModel, <:Tuple{Vararg{Pair}}})
+function load_object(s::DeserializerState, tp::TypeAndParams{<:GroupBasedPhylogeneticModel, <:Tuple{Vararg{Pair}}})
   GroupBasedPhylogeneticModel(tp[:phylo_model],
                               load_object(s, Vector{Symbol}, :fourier_parameters),
                               load_object(s, TypeAndParams(Vector{FinGenAbGroupElem}, tp[:group]), :group_elems),
@@ -215,11 +216,10 @@ save_object(s::SerializerState, R::IndexedRing) = save_object(s, R.gen_to_index)
 
 function load_object(s::DeserializerState, tp::TypeAndParams{<:IndexedRing, <:Tuple{Vararg{Pair}}})
   R = tp[:ring]
-  index_tp = tp[:index_type]
-  index_type = index_tp isa TypeAndParams ? Oscar.Serialization.type(index_tp) : index_tp
+  index_type = type(tp[:index_type])
   gen_to_index = load_object(s, TypeAndParams(Dict{elem_type(R), index_type},
-                                           :key_params => R,
-                                           :value_params => nothing))
+                                           :key_params => TypeAndParams(elem_type(R), R),
+                                           :value_params => TypeAndParams(index_type, nothing)))
   return IndexedRing(R, gen_to_index)
 end
 
