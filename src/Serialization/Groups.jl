@@ -317,7 +317,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{SubFPGroup, FPGroup
   elfreefam = GAPWrap.ElementsFamily(freefam)
   load_node(s) do
     generators = load_object(s, Vector{Vector{Int}}, :gens)
-    gens =[GAPWrap.ObjByExtRep(elfreefam, GapObj(x, true)) for x in generators]
+    gens = [GAPWrap.ObjByExtRep(elfreefam, GapObj(x, true)) for x in generators]
     Ggens = [Oscar.group_element(F, GAPWrap.ElementOfFpGroup(elfam, x)) for x in gens]
     return sub(F, Ggens)[1]
   end
