@@ -1041,6 +1041,8 @@ function Base.in(tau::Cone, Sigma::PolyhedralFan)
   # and is negative on all remaining rays of this maximal cone. Scaling the
   # form makes each of those negative values at most -1.
   inequalities = (fan_directions[other_indices, :], fill(-1, length(other_indices)))
-  equations = (fan_directions[collect(selected_indices), :], zeros(Int, length(selected_indices)))
+  equations = (
+    fan_directions[collect(selected_indices), :], zeros(Int, length(selected_indices))
+  )
   return is_feasible(polyhedron(K, inequalities, equations))
 end
