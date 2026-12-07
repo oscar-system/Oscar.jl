@@ -18,6 +18,7 @@ const orderedpkgs = [
   "Parallel",
   "AlgebraicStatistics", # must be loaded after Parallel
   "OscarDB", # needs GroupBasedPhylogenticModel Serialization
+  "EnriquesKodaira",
 ]
 const exppkgs = filter(x->isdir(joinpath(expdir, x)) && !(x in orderedpkgs), readdir(expdir))
 append!(exppkgs, orderedpkgs)

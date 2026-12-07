@@ -359,6 +359,7 @@ export canonical_divisor_class
 export canonical_form
 export canonical_isomorphism
 export canonical_matrix
+export canonical_module
 export cartan_bilinear_form
 export cartan_matrix
 export cartan_symmetrizer
