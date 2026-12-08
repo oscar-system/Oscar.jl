@@ -958,39 +958,43 @@ function Base.in(tau::Cone{T}, Sigma::PolyhedralFan{T}) where {T<:scalar_types}
   lineality_dim(tau) == lineality_dim(Sigma) || return false
   iszero(n_maximal_cones(Sigma)) && return false
   tau_rays, tau_lineality = rays_modulo_lineality(tau)
-  fan_ray_iterator, fan_lineality = rays_modulo_lineality(Sigma)
+  sigma_rays, sigma_lineality = rays_modulo_lineality(Sigma)
+  TR = matrix(F, tau_rays)
+  SR = matrix(F, sigma_rays)
 
   # The lineality bases span the same space exactly when their reduced row echelon forms agree.
   projection = nothing
   if !isempty(tau_lineality)
     L = matrix(F, tau_lineality)
-    M = matrix(F, fan_lineality)
+    M = matrix(F, sigma_lineality)
     rref!(L) == rref!(M) && L == M || return false
     projection = kernel(L; side=:right)
   end
   isempty(tau_rays) && return true  # The common lineality space is a face of every cone.
 
   # Find the fan rays in tau and intersect the maximal cones that contain all of them.
-  fan_rays = collect(fan_ray_iterator)
-  selected = findall(r -> r in tau, fan_rays)
+  selected = findall(i -> SR[i,:] in tau, 1:nrows(SR))
+  if projection !== nothing
+    TR = TR * projection
+    SR = SR * projection
+  end
   length(selected) == length(tau_rays) || return false
   incidences = maximal_cones(IncidenceMatrix, Sigma)
   containers = [i for i in 1:nrows(incidences) if issubset(selected, row(incidences, i))]
   isempty(containers) && return false
-  common_rays = reduce(intersect, (row(incidences, i) for i in containers))
+  common_rays = collect(reduce(intersect, (row(incidences, i) for i in containers)))
 
   # A wider cone can contain the right number of fan rays in its interior.
   # Compare the extreme rays modulo lineality, up to positive scaling.
-  quotient_ray(r) = isnothing(projection) ? r : RayVector{T}(r * projection)
-  Set(quotient_ray(r) for r in tau_rays) ==
-  Set(quotient_ray(fan_rays[i]) for i in selected) || return false
+  primitive(v) = 1//abs(v[findfirst(!iszero, v)]) * v
+  Base.issetequal([primitive(TR[i:i,:]) for i in 1:nrows(TR)],
+                  [primitive(SR[i:i,:]) for i in selected]) || return false
 
   # The intersection of the containing cones is a face. If extra rays remain,
   # seek a supporting form that vanishes on tau and is negative on those rays.
   other = setdiff(common_rays, selected)
   isempty(other) && return true
-  inequalities = (stack(F, [fan_rays[i] for i in other]), fill(-1, length(other)))
-  vanishing = vcat([fan_rays[i] for i in selected], collect(fan_lineality))
-  equations = (stack(F, vanishing), zeros(Int, length(vanishing)))
+  inequalities = (SR[other,:], fill(-1, length(other)))
+  equations = (TR, zeros(Int, nrows(TR)))
   return is_feasible(polyhedron(F, inequalities, equations))
 end
