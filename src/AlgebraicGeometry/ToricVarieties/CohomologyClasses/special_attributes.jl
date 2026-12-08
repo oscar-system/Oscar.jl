@@ -69,10 +69,11 @@ julia> polynomial(volume_form(hirzebruch_surface(NormalToricVariety, 5)))
 ```
 """
 @attr CohomologyClass function volume_form(v::NormalToricVariety)
-  mc = ray_indices(maximal_cones(v))
-  exponents = [ZZRingElem(mc[1, i]) for i in 1:length(mc[1, :])]
-  indets = gens(cohomology_ring(v))
-  poly = prod(indets[k]^exponents[k] for k in 1:length(exponents))
+  R = cohomology_ring(v)
+  cone_rays = collect(row(maximal_cones(IncidenceMatrix, v), 1))
+  # The product of the ray divisors is the point class divided by the cone multiplicity.
+  multiplicity = abs(det(matrix(ZZ, rays(v))[cone_rays, :]))
+  poly = multiplicity * prod(i -> gen(R, i), cone_rays; init=one(R))
   @req !iszero(poly) && degree(poly)[1] == dim(v) "The volume class does not exist"
   return CohomologyClass(v, poly, true)
 end
