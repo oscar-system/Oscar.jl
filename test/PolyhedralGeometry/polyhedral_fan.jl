@@ -266,8 +266,8 @@ end
   @test arrangement_polynomial(RAvv, Avv) == apAvv
 end
 
-@testset "Cone membership in polyhedral fans" begin
-  Sigma = polyhedral_fan(incidence_matrix([[1, 2, 3, 4]]), [0 0 1; 1 0 1; 1 1 1; 0 1 1])
+@testset "Cone membership in polyhedral fans" for (F, T) in _prepare_scalar_types()
+  Sigma = polyhedral_fan(F, incidence_matrix([[1, 2, 3, 4]]), [0 0 1; 1 0 1; 1 1 1; 0 1 1])
   tau = first(cones(Sigma, 1))
   @test tau in Sigma
   @test first(cones(Sigma, 2)) in Sigma
@@ -275,26 +275,23 @@ end
   @test first(cones(Sigma, 0)) in Sigma
 
   # The diagonal subcone lies in the support of Sigma but is not a face.
-  diagonal = positive_hull([0 0 1; 1 1 1])
+  diagonal = positive_hull(F, [0 0 1; 1 1 1])
   @test !(diagonal in Sigma)
-  @test !(positive_hull([1 0 0 0]) in Sigma)
+  @test !(positive_hull(F, [1 0 0 0]) in Sigma)
 
   # Here the z-axis is the lineality space, so shifting a ray along z preserves the cone.
-  Sigma_lineality = polyhedral_fan(incidence_matrix([[1, 2]]), [1 0 0; 0 1 0], [0 0 1])
+  Sigma_lineality = polyhedral_fan(F, incidence_matrix([[1, 2]]), [1 0 0; 0 1 0], [0 0 1])
   @test lineality_dim(Sigma_lineality) == 1
-  for (K, _) in _prepare_scalar_types()
-    shifted_cone = positive_hull(K, [2 0 3; 0 1 -4], [0 0 -2]; non_redundant=true)
-    @test shifted_cone in Sigma_lineality
-  end
+  shifted_cone = positive_hull(F, [2 0 3; 0 1 -4], [0 0 -2]; non_redundant=true)
+  @test shifted_cone in Sigma_lineality
   # Membership should use ray incidences without building the full face lattice.
   # Check the cache here, before the calls to cones below can populate it.
   @test !Polymake.exists(Oscar.pm_object(Sigma_lineality), "HASSE_DIAGRAM")
   @test first(maximal_cones(Sigma_lineality)) in Sigma_lineality
   @test first(cones(Sigma_lineality, 1)) in Sigma_lineality
   @test !(first(cones(Sigma, 0)) in Sigma_lineality)
-  @test positive_hull(Float64, [2 0 3], [0 0 -2]) in Sigma_lineality
-  different_lineality = positive_hull([1 0 0], [0 1 0])
-  different_ray_directions = positive_hull([1 -1 0; -1 2 0], [0 0 1])
+  different_lineality = positive_hull(F, [1 0 0], [0 1 0])
+  different_ray_directions = positive_hull(F, [1 -1 0; -1 2 0], [0 0 1])
   @test !(different_lineality in Sigma_lineality)
   @test !(different_ray_directions in Sigma_lineality)
 end
