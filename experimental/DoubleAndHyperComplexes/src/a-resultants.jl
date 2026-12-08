@@ -25,6 +25,7 @@ mutable struct ResultantCtx
   R::Ring # the parameter ring (the coefficient ring of the `parent` of the `f`s)
   X::NormalToricVariety # the toric variety which comes out of the support sets
   F::Vector{<:MPolyRingElem} # the homogenizations of the `f` in the Cox ring
+  F_denoms::Vector{<:MPolyRingElem} # the denominators for dehomogenization of the `F`s
   inner_ctx::EMSToricCtx # inner and outer context objects for the direct image
   outer_ctx::ToricCtxWithParams
   complexes::Dict{FinGenAbGroupElem, <:AbsHyperComplex} # results for different twists
@@ -53,7 +54,27 @@ support_sets(ctx::ResultantCtx) = ctx.A
 
 function tautological_polynomials(ctx::ResultantCtx)
   if !isdefined(ctx, :f)
-    error("tautological polynomials have not been defined")
+    F = homogeneous_tautological_polynomials(ctx)
+    S_ext = parent(first(F))
+    SL, _ = laurent_polynomial_ring(coefficient_ring(S_ext), symbols(S_ext))
+    to_SL = hom(S_ext, SL, gens(SL))
+    X = toric_variety(ctx)
+    iota = map_from_character_lattice_to_torusinvariant_weil_divisor_group(X)
+    M = domain(iota)
+    Z = codomain(iota)
+    P, _ = polynomial_ring(coefficient_ring(S_ext), dim(X))
+
+    dehoms = elem_type(P)[]
+    for (num, den) in zip(ctx.F, ctx.F_denoms)
+      f = to_SL(num)*inv(to_SL(den))
+      g = zero(P)
+      for (c, e) in zip(coefficients(f), exponents(f))
+        m = preimage(iota, Z(e))
+        g += c*prod(x^m[k] for (k, x) in enumerate(gens(P)); init=one(P))
+      end
+      push!(dehoms, g)
+    end
+    ctx.f = dehoms
   end
   return ctx.f
 end
@@ -75,20 +96,30 @@ function homogeneous_tautological_polynomials(ctx::ResultantCtx)
         offset += nrows(A)
       end
     else
-      var_groups = [collect(coefficients(f)) for f in ctx.f]
+      var_groups = [collect(AbstractAlgebra.coefficients(f)) for f in ctx.f]
     end
     
     X = toric_variety(ctx)
-
-    # Coordinates of Cartier divisors in X of the system's Newton polytopes
-    div_coords = [map(u -> -minimum( grad*primitive_generator(u) ), rays(X)) for grad in supps];
-    U = primitive_generator.(rays(X))
-
-    ctx.F = elem_type(S_ext)[
-      sum(c[j]*prod(S_ext[i]^(dot(A[j,:], U[i]) + dc[i]) for i in 1:n_rays(X); 
-                    init=one(S_ext)) 
-          for j in 1:size(A, 1); init=zero(S_ext)) 
-      for (A, c, dc) in zip(supps, var_groups, div_coords)];
+    iota = map_from_character_lattice_to_torusinvariant_weil_divisor_group(X)
+    M = character_lattice(X)
+    Z = torusinvariant_weil_divisor_group(X)
+    mon_imgs = Vector{elem_type(Z)}[]
+    coord_offsets = Vector{elem_type(ZZ)}[]
+    for supp in supps
+      mon_img = sizehint!(elem_type(Z)[], nrows(supp))
+      offset = sizehint!(elem_type(ZZ)[ZZ(0) for _ in 1:number_of_rays(X)], number_of_rays(X))
+      for k in 1:nrows(supp)
+        m = sum(a*M[i] for (i, a) in enumerate(supp[k, :]); init=zero(M))
+        z = iota(m)
+        push!(mon_img, z)
+        offset = elem_type(ZZ)[minimum([a, z[i]]) for (i, a) in enumerate(offset)]
+      end
+      push!(coord_offsets, offset)
+      push!(mon_imgs, mon_img)
+    end
+    
+    ctx.F = elem_type(S_ext)[sum(cc*prod(S_ext[k]^(m[k] - offset[k]) for k in 1:number_of_rays(X); init=one(S_ext)) for (cc, m) in zip(var_group, mons); init=zero(S_ext)) for (var_group, mons, offset) in zip(var_groups, mon_imgs, coord_offsets)]
+    ctx.F_denoms = elem_type(S_ext)[prod(S_ext[k]^(-offset[k]) for k in 1:number_of_rays(X); init=one(S_ext)) for offset in coord_offsets]
   end
   return ctx.F
 end
