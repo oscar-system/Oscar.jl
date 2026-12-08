@@ -25,7 +25,7 @@ mutable struct ResultantCtx
   R::Ring # the parameter ring (the coefficient ring of the `parent` of the `f`s)
   X::NormalToricVariety # the toric variety which comes out of the support sets
   F::Vector{<:MPolyRingElem} # the homogenizations of the `f` in the Cox ring
-  F_denoms::Vector{<:MPolyRingElem} # the denominators for dehomogenization of the `F`s
+  F_denoms::Vector{Vector{ZZRingElem}} # the denominators for dehomogenization of the `F`s
   inner_ctx::EMSToricCtx # inner and outer context objects for the direct image
   outer_ctx::ToricCtxWithParams
   complexes::Dict{FinGenAbGroupElem, <:AbsHyperComplex} # results for different twists
@@ -65,8 +65,8 @@ function tautological_polynomials(ctx::ResultantCtx)
     P, _ = polynomial_ring(coefficient_ring(S_ext), dim(X))
 
     dehoms = elem_type(P)[]
-    for (num, den) in zip(ctx.F, ctx.F_denoms)
-      f = to_SL(num)*inv(to_SL(den))
+    for (num, den_exp) in zip(ctx.F, ctx.F_denoms)
+      f = to_SL(num)*prod(x^e for (x, e) in zip(gens(SL), den_exp); init=one(SL))
       g = zero(P)
       for (c, e) in zip(coefficients(f), exponents(f))
         m = preimage(iota, Z(e))
@@ -81,9 +81,9 @@ end
 
 function homogeneous_tautological_polynomials(ctx::ResultantCtx)
   if !isdefined(ctx, :F)
-    S_ext = extended_cox_ring(ctx)
+    S_ext = Oscar.extended_cox_ring(ctx)
     R = coefficient_ring(ctx)
-    supps = support_sets(ctx)
+    supps = Oscar.support_sets(ctx)
     var_groups = Vector{elem_type(R)}[]
 
     if !isdefined(ctx, :f)
@@ -107,7 +107,7 @@ function homogeneous_tautological_polynomials(ctx::ResultantCtx)
     coord_offsets = Vector{elem_type(ZZ)}[]
     for supp in supps
       mon_img = sizehint!(elem_type(Z)[], nrows(supp))
-      offset = sizehint!(elem_type(ZZ)[ZZ(0) for _ in 1:number_of_rays(X)], number_of_rays(X))
+      offset = Union{elem_type(ZZ), PosInf}[inf for _ in 1:number_of_rays(X)]
       for k in 1:nrows(supp)
         m = sum(a*M[i] for (i, a) in enumerate(supp[k, :]); init=zero(M))
         z = iota(m)
@@ -119,7 +119,7 @@ function homogeneous_tautological_polynomials(ctx::ResultantCtx)
     end
     
     ctx.F = elem_type(S_ext)[sum(cc*prod(S_ext[k]^(m[k] - offset[k]) for k in 1:number_of_rays(X); init=one(S_ext)) for (cc, m) in zip(var_group, mons); init=zero(S_ext)) for (var_group, mons, offset) in zip(var_groups, mon_imgs, coord_offsets)]
-    ctx.F_denoms = elem_type(S_ext)[prod(S_ext[k]^(-offset[k]) for k in 1:number_of_rays(X); init=one(S_ext)) for offset in coord_offsets]
+    ctx.F_denoms = coord_offsets
   end
   return ctx.F
 end
