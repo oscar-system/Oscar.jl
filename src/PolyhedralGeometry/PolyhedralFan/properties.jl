@@ -932,11 +932,10 @@ function primitive_collections(PF::_FanLikeType)
 end
 
 @doc raw"""
-    Base.in(tau::Cone, Sigma::PolyhedralFan)
+    Base.in(tau::Cone{T}, Sigma::PolyhedralFan{T}) where {T<:scalar_types}
 
-Determine whether the cone $\tau$ belongs to the fan $\Sigma$.
-Membership means that $\tau$ is a cone *of* the fan, not simply a
-subcone of its support.
+Determine whether $\tau$ is a face of a maximal cone of $\Sigma$ using exact comparisons of rays and lineality.
+Both objects must have the same coefficient field and ambient dimension.
 
 # Examples
 ```jldoctest
@@ -949,100 +948,46 @@ julia> positive_hull([1 1]) in Sigma
 false
 ```
 """
-function Base.in(tau::Cone, Sigma::PolyhedralFan)
-  # Every cone of the fan has the same ambient dimension and lineality space.
-  ambient_dim(tau) == ambient_dim(Sigma) || return false
-  lineality_dimension = lineality_dim(tau)
-  lineality_dimension == lineality_dim(Sigma) || return false
-  n_maximal_cones(Sigma) == 0 && return false
+function Base.in(tau::Cone{T}, Sigma::PolyhedralFan{T}) where {T<:scalar_types}
+  F = coefficient_field(tau)
+  @req F == coefficient_field(Sigma) "The cone and fan must have the same coefficient field"
+  @req ambient_dim(tau) == ambient_dim(Sigma) "The cone and fan must have the same ambient dimension"
+  lineality_dim(tau) == lineality_dim(Sigma) || return false
+  iszero(n_maximal_cones(Sigma)) && return false
+  tau_rays, tau_lineality = rays_modulo_lineality(tau)
+  fan_ray_iterator, fan_lineality = rays_modulo_lineality(Sigma)
 
-  # Prepare to compare rays over a common field.
-  use_floats = tau isa Cone{Float64} || Sigma isa PolyhedralFan{Float64}
-  K = if use_floats
-    parent(0.0)
-  else
-    last(_promote_scalar_field(coefficient_field(tau), coefficient_field(Sigma)))
+  # The lineality bases span the same space exactly when their reduced row echelon forms agree.
+  projection = nothing
+  if !isempty(tau_lineality)
+    L = matrix(F, tau_lineality)
+    M = matrix(F, fan_lineality)
+    rref!(L) == rref!(M) && L == M || return false
+    projection = kernel(L; side=:right)
   end
+  isempty(tau_rays) && return true  # The common lineality space is a face of every cone.
 
-  # Convert coordinates to the common field and scale floating-point rows
-  # before using them in the quotient map.
-  function coordinate_matrix(M)
-    use_floats || return matrix(K, M)
-    coordinates = zero_matrix(K, size(M)...)
-    coordinates .= _property_coerce_field.(M, Float64)
-    for row in eachrow(coordinates)
-      row ./= maximum(abs, row)
-    end
-    return coordinates
-  end
-
-  # The quotient map has the fan's lineality space as its kernel. The cone's lineality
-  # space has the same dimension, so it suffices to check that its basis vectors map to zero.
-  cone, fan = pm_object(tau), pm_object(Sigma)
-  quotient_map = nothing
-  if lineality_dimension > 0
-    normals = Polymake.common.null_space(coordinate_matrix(fan.LINEALITY_SPACE))
-    quotient_map = transpose(coordinate_matrix(normals))
-    cone_lineality = coordinate_matrix(cone.LINEALITY_SPACE)
-    Polymake.common.is_zero(cone_lineality * quotient_map) || return false
-  end
-
-  # Express each ray modulo the common lineality space, then scale it so its
-  # largest absolute coordinate is one. Positive multiples give the same row.
-  function ray_directions(M, projection)
-    directions = coordinate_matrix(M)
-    if !isnothing(projection)
-      directions = directions * projection
-    end
-    for ray in eachrow(directions)
-      ray ./= maximum(abs, ray)
-    end
-    return directions
-  end
-
-  # With no rays in the quotient, tau is the lineality space, a face of every cone.
-  tau_rays = eachrow(ray_directions(cone.RAYS, quotient_map))
-  isempty(tau_rays) && return true
-
-  # For each ray of tau in the quotient, find the fan ray with the same direction.
-  # Compare coordinates for equality over exact fields and allow for roundoff
-  # within polymake's tolerance for Float64.
-  fan_directions = ray_directions(fan.RAYS, quotient_map)
-  fan_rays = eachrow(fan_directions)
-  matches = if use_floats
-    atol = Polymake._get_global_epsilon()
-    [findfirst(fan_ray -> isapprox(ray, fan_ray; atol), fan_rays) for ray in tau_rays]
-  else
-    indexin(tau_rays, fan_rays)
-  end
-
-  # Every ray of tau must match a different fan ray. Reject a missing match
-  # or a repeated index, which can occur when two directions are within tolerance.
-  any(isnothing, matches) && return false
-  selected_indices = Set{Int}(matches)
-  length(selected_indices) == length(tau_rays) || return false
-
-  # If tau has just one ray in the quotient, matching that fan ray proves membership.
-  length(selected_indices) == 1 && return true
-
-  # Each incidence column lists the maximal cones containing one ray.
-  # Intersect the columns for the matched rays to find the cones containing them all.
+  # Find the fan rays in tau and intersect the maximal cones that contain all of them.
+  fan_rays = collect(fan_ray_iterator)
+  selected = findall(r -> r in tau, fan_rays)
+  length(selected) == length(tau_rays) || return false
   incidences = maximal_cones(IncidenceMatrix, Sigma)
-  containing_cones = reduce(intersect, column(incidences, i) for i in selected_indices)
-  isempty(containing_cones) && return false
+  containers = [i for i in 1:nrows(incidences) if issubset(selected, row(incidences, i))]
+  isempty(containers) && return false
+  common_rays = reduce(intersect, (row(incidences, i) for i in containers))
 
-  # A cone of Sigma is a face of every maximal cone containing it, so we can
-  # check any one of them. In a simplicial cone every subset of rays spans a face.
-  maximal_cone_rays = row(incidences, first(containing_cones))
-  other_indices = collect(setdiff(maximal_cone_rays, selected_indices))
-  (isempty(other_indices) || is_simplicial(Sigma)) && return true
+  # A wider cone can contain the right number of fan rays in its interior.
+  # Compare the extreme rays modulo lineality, up to positive scaling.
+  quotient_ray(r) = isnothing(projection) ? r : RayVector{T}(r * projection)
+  Set(quotient_ray(r) for r in tau_rays) ==
+  Set(quotient_ray(fan_rays[i]) for i in selected) || return false
 
-  # The selected rays span a face exactly when a linear form vanishes on them
-  # and is negative on all remaining rays of this maximal cone. Scaling the
-  # form makes each of those negative values at most -1.
-  inequalities = (fan_directions[other_indices, :], fill(-1, length(other_indices)))
-  equations = (
-    fan_directions[collect(selected_indices), :], zeros(Int, length(selected_indices))
-  )
-  return is_feasible(polyhedron(K, inequalities, equations))
+  # The intersection of the containing cones is a face. If extra rays remain,
+  # seek a supporting form that vanishes on tau and is negative on those rays.
+  other = setdiff(common_rays, selected)
+  isempty(other) && return true
+  inequalities = (stack(F, [fan_rays[i] for i in other]), fill(-1, length(other)))
+  vanishing = vcat([fan_rays[i] for i in selected], collect(fan_lineality))
+  equations = (stack(F, vanishing), zeros(Int, length(vanishing)))
+  return is_feasible(polyhedron(F, inequalities, equations))
 end
