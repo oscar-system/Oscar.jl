@@ -937,6 +937,9 @@ end
 Determine whether $\tau$ is a face of a maximal cone of $\Sigma$ using exact comparisons of rays and lineality.
 Both objects must have the same coefficient field and ambient dimension.
 
+With `Float64` coefficients, roundoff can make `tau in Sigma` return `false` even for a cone of the fan.
+Use an exact coefficient field such as `QQ` for a reliable membership test.
+
 # Examples
 ```jldoctest
 julia> Sigma = polyhedral_fan(positive_hull([1 0; 0 1]));
