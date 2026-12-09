@@ -126,7 +126,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{<:LinearProgram, QQ
   fr = load_object(s, TypeAndParams(Polyhedron, field), :feasible_region)
   conv = load_object(s, String, :convention)
   lpcoeffs = load_node(s, :lpcoeffs) do
-    Polymake.call_function(:common, :deserialize_json_string, JSON.json(load_json(s, Dict{Symbol, Any})))
+    Polymake.call_function(:common, :deserialize_json_string, JSON.json(s.obj))
   end
   all = Polymake._lookup_multi(pm_object(fr), "LP")
   index = 0
@@ -210,14 +210,14 @@ function load_object(s::DeserializerState, tp::TypeAndParams{<:MixedIntegerLinea
     Polymake.call_function(
       :common,
       :deserialize_json_string,
-      JSON.json(load_json(s, Dict{Symbol, Any}))
+      JSON.json(s.obj)
     )
   end
   int_vars = load_node(s, :int_vars) do
     Polymake.call_function(
       :common,
       :deserialize_json_string,
-      JSON.json(load_json(s, Dict{Symbol, Any}))
+      JSON.json(s.obj)
     )
   end
 
