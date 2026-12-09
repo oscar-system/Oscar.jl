@@ -287,7 +287,7 @@ end
 
 function load_node(f::Function, s::DeserializerState,
                    key::Union{Symbol, Int, Nothing} = nothing)
-  if node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String)))
+  if node_is_ref(s)
     return load_ref(s)
   end
 
