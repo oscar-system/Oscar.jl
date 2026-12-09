@@ -59,13 +59,14 @@ end
 ################################################################################
 # Serialization info
 
-function serialization_version_info(ns_dict::AbstractDict{Symbol, Any})
-  ns = ns_dict[:_ns]
+function serialization_version_info(obj::AbstractDict{Symbol, Any})
+  ns = obj[:_ns]
   version_info = ns[:Oscar][2]
   return version_number(version_info)
 end
 
 serialization_version_info(obj::JSON.LazyValue) = version_number(obj[:_ns][:Oscar][2][])
+
 function version_number(v_number::String)
   return VersionNumber(v_number)
 end
@@ -247,12 +248,12 @@ details and examples.
 """
 type_and_params(obj::T) where T = TypeAndParams(T, nothing)
 
-function Base.show(io::IO, tp::TypeAndParams{T, <:Tuple}) where T
+function Base.show(io::IO, tp::TypeAndParams{T, Tuple}) where T
   if is_terse(io)
-    print(io, "Type and parameters for $T")
+    print(io, "Type parameters for $T")
   else
     io = pretty(io)
-    print(io, "Type and parameters for $T")
+    print(io, "Type parameters for $T")
     for param in params(tp)
       println(io, "")
       print(terse(io), Lowercase(), param)
@@ -262,10 +263,10 @@ end
 
 function Base.show(io::IO, tp::TypeAndParams{T, S}) where {T, S}
   if is_terse(io)
-    print(io, "Type and parameters for $T")
+    print(io, "Type parameters for $T")
   else
     io = pretty(io)
-    print(io, "Type and parameters for $T ")
+    print(io, "Type parameters for $T ")
     print(terse(io), Lowercase(), params(tp))
   end
 end
@@ -449,8 +450,12 @@ function load_type_and_params(s::DeserializerState, T::Type)
         U = decode_type(s)
         if Base.issingletontype(U)
           p = U()
+        elseif node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String)))
+          # a reference: the param is the referenced object itself
+          p = load_ref(s)
         else
-          p = params(load_type_and_params(s, U))
+          # a nested type node: keep its type, matching `type_and_params`
+          p = load_type_and_params(s, U)
         end
       # handle cases where type_and_params is a dict of params
       elseif !haskey(s, type_key)

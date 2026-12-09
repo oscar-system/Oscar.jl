@@ -1,6 +1,5 @@
-import Oscar.Serialization: save_object, load_object, TypeAndParams,
-  type_and_params, params, decode_type, node_is_string, node_is_array
-
+import Oscar.Serialization: save_object, load_object,
+  type_and_params, params, load_type_and_params, decode_type, node_is_string, node_is_array
 
 ################################################################################
 # Special Dict Types
@@ -92,10 +91,20 @@ function load_object(s::DeserializerState, tp::TypeAndParams{<:GraphTransDict, <
   return GraphTransDict{elem_type(R)}(graph_trans_dict)
 end
 
-function load_object(s::DeserializerState, tp::TypeAndParams{GenDict, <:Tuple{<:Pair, <:Pair}})
-  p = params(tp)
-  S = Oscar.Serialization.type(tp[:key_params])
-  return GenDict(load_object(s, TypeAndParams(Dict{S, MPolyRingElem}, p)))
+function load_type_and_params(s::DeserializerState, T::Type{GenDict})
+  return load_node(s, :params) do
+    key_tp = load_node(s, :key_params) do
+      node_is_string(s) ? TypeAndParams(decode_type(s), nothing) : load_type_and_params(s, decode_type(s))
+    end
+    value_tp = load_node(s, :value_params) do
+      load_type_and_params(s, decode_type(s))
+    end
+    return TypeAndParams(GenDict{type(key_tp)}, :key_params => key_tp, :value_params => value_tp)
+  end
+end
+
+function load_object(s::DeserializerState, tp::TypeAndParams{GenDict{S}, <:Tuple{Vararg{Pair}}}) where S
+  return GenDict(load_object(s, TypeAndParams(Dict{S, MPolyRingElem}, params(tp)...)))
 end
 
 ################################################################################
@@ -105,7 +114,9 @@ end
 @register_serialization_type DiscreteGraphicalModel uses_id [:parameter_ring, :model_ring]
 
 function type_and_params(GM::S) where {T, L, S <: GraphicalModel{T, L}}
-  TypeAndParams(S, :graph_type => type_and_params(graph(GM)))
+  # this should only be the graph type not the whole graph
+  # need to make adjustments to TypeAndParams functionality
+  TypeAndParams(S, :graph_type => TypeAndParams(typeof(graph(GM)), nothing))
 end
 
 function save_object(s::SerializerState, M::GraphicalModel)
@@ -140,7 +151,7 @@ type_and_params(pm::PhylogeneticModel) = TypeAndParams(
   PhylogeneticModel,
   :base_field => base_field(pm),
   # needed until serialization can handle types as parameters
-  :graph_type => TypeAndParams(typeof(graph(pm)), nothing),
+  :graph_type => TypeAndParams(typeof(graph(pm)), nothing), 
   :graph_params => type_and_params(graph(pm)),
   :model_parameter_name_type => TypeAndParams(typeof(varnames(pm)), nothing),
   :transition_matrix_entry_type => TypeAndParams(eltype(transition_matrix(pm)), nothing),
