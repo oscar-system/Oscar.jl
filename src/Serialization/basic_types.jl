@@ -21,9 +21,7 @@ end
 @register_serialization_type Bool 
 
 function load_object(s::DeserializerState, ::Type{Bool})
-  load_node(s) do
-    return load_json(s, Bool)
-  end::Bool
+  return load_json(s, Bool)::Bool
 end
 
 
@@ -75,9 +73,7 @@ end
 @register_serialization_type Float64
 
 function load_object(s::DeserializerState, ::Type{T}) where {T<:Number}
-  load_node(s) do
-    parse(T, load_json(s, String))
-  end::T
+  return parse(T, load_object(s, String))::T
 end
 
 @register_serialization_type PosInf
@@ -95,6 +91,6 @@ end
 @register_serialization_type Symbol
 
 function load_object(s::DeserializerState, ::Type{Symbol})
-  return load_json(s, Symbol)
+  return Symbol(load_object(s, String))::Symbol
 end
 
