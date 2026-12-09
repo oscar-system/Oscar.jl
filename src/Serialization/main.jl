@@ -138,6 +138,11 @@ function node_is_object(s::DeserializerState)::Bool
   return JSON.gettype(s.obj) == JSON.JSONTypes.OBJECT
 end
 
+# a string node holding a UUID refers to an entry of `_refs`
+function node_is_ref(s::DeserializerState)::Bool
+  return node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String)))
+end
+
 function decode_type(s::String)
   return get(reverse_type_map, s) do
     error("unsupported type '$s' for decoding")
@@ -174,8 +179,8 @@ function decode_type(s::DeserializerState)::Type
 
   if haskey(s, :name)
     if haskey(s, :_instance)
-      name = load_node(s, :name) do; load_json(s, String); end
-      instance = load_node(s, :_instance) do; load_json(s, String); end
+      name = load_object(s, String, :name)
+      instance = load_object(s, String, :_instance)
       return get(reverse_type_map[name], instance) do
         error("unsupported instance '$instance' for decoding")
       end
@@ -428,7 +433,7 @@ function load_type_array_params(s::DeserializerState)
   load_array_node(s) do _
     T = decode_type(s)
     if node_is_string(s)
-      !isnothing(tryparse(UUID, load_json(s, String))) && return load_ref(s)
+      node_is_ref(s) && return load_ref(s)
       return TypeAndParams(T, nothing)
     end
     haskey(s, type_key) && return load_typed_object(s)
@@ -438,8 +443,7 @@ end
 
 function load_type_and_params(s::DeserializerState, T::Type)
   if node_is_string(s)
-    val = load_json(s, String)
-    !isnothing(tryparse(UUID, val)) && return TypeAndParams(T, load_ref(s))
+    node_is_ref(s) && return TypeAndParams(T, load_ref(s))
     return TypeAndParams(T, nothing)
   end
   if haskey(s, :params)
@@ -450,7 +454,7 @@ function load_type_and_params(s::DeserializerState, T::Type)
         U = decode_type(s)
         if Base.issingletontype(U)
           p = U()
-        elseif node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String)))
+        elseif node_is_ref(s)
           # a reference: the param is the referenced object itself
           p = load_ref(s)
         else
@@ -470,8 +474,7 @@ function load_type_and_params(s::DeserializerState, T::Type)
             end
             U = decode_type(s)
             if node_is_string(s)
-              uuid_str = load_json(s, String)
-              !isnothing(tryparse(UUID, uuid_str)) && return load_ref(s)
+              node_is_ref(s) && return load_ref(s)
               return TypeAndParams(U, nothing)
             end
             return load_type_and_params(s, U)
@@ -507,7 +510,7 @@ function load_typed_object(s::DeserializerState; override_params::Any = nothing)
     tp = load_type_and_params(s, T, type_key)
     tp = TypeAndParams(type(tp), override_params)
   else
-    node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String))) && return load_ref(s)
+    node_is_ref(s) && return load_ref(s)
     tp = load_type_and_params(s, T, type_key)
   end
   Base.issingletontype(type(tp)) && return type(tp)()
@@ -924,30 +927,26 @@ end
 
 function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_attrs::Bool)
   s = deserializer_open(io, serializer, with_attrs)
-  if :id in propertynames(s.obj)
-    id = JSON.parse(s.obj[:id], UUID)
+  if haskey(s, :id)
+    id = load_node(s, :id) do
+      load_json(s, UUID)
+    end
     if haskey(global_serializer_state.id_to_obj, id)
       return global_serializer_state.id_to_obj[id]
     end
   end
 
   # handle different namespaces
-  polymake_obj = load_node(s) do
-    @req :_ns in propertynames(s.obj) "Namespace is missing"
-    outer_obj = s.obj
-    load_node(s, :_ns) do
-      if :polymake in propertynames(s.obj)
-        return load_from_polymake(JSON.parse(outer_obj; dicttype=Dict{Symbol, Any}))
-      end
-    end
+  @req haskey(s, :_ns) "Namespace is missing"
+  is_polymake = load_node(s, :_ns) do
+    haskey(s, :polymake)
   end
-  if !isnothing(polymake_obj)
-    return polymake_obj
-  end
+  is_polymake && return load_from_polymake(load_json(s, Dict{Symbol, Any}))
 
-  load_node(s, :_ns) do
-    @req :Oscar in propertynames(s.obj) "Not an Oscar object"
+  is_oscar = load_node(s, :_ns) do
+    haskey(s, :Oscar)
   end
+  @req is_oscar "Not an Oscar object"
 
   # deal with upgrades
   file_version = load_node(s) do
