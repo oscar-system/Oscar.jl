@@ -93,14 +93,6 @@ iso_oscar_singular_coeff_ring(R::ZZRing) = OscarSingularCoefficientRingMapGeneri
 # QQ
 iso_oscar_singular_coeff_ring(R::QQField) = OscarSingularCoefficientRingMapGeneric(R, Singular.Rationals())
 
-function _singular_prime_field(p)
-  p = ZZ(p)
-  if p <= ZZ(2)^29
-    return Singular.Fp(Int(p))
-  end
-  return Singular.residue_ring(Singular.Integers(), BigInt(p))[1]
-end
-
 # prime field
 iso_oscar_singular_coeff_ring(R::fpField) = OscarSingularCoefficientRingMapGeneric(R, Singular.Fp(characteristic(R)))
 
@@ -240,10 +232,6 @@ function image(f::OscarSingularCoefficientRingMapFqField, a::FqFieldElem)
     return codomain(f)(lift(ZZ, a))
   end
 
-  if codomain(f) isa Singular.N_ZnRing
-    return codomain(f)(a)
-  end
-
   if codomain(f) isa Singular.N_UnknownSingularCoefficientRing
     absolute_degree(domain(f)) == 1 || error("Cannot convert non-prime finite field element to unknown Singular coefficient ring")
     return codomain(f)(BigInt(lift(ZZ, a)))
@@ -264,12 +252,7 @@ end
 
 function preimage(f::OscarSingularCoefficientRingMapFqField, a::Singular.n_Zp)
   parent(a) !== codomain(f) && error("Element not in codomain")
-  return domain(f)(Int(a))
-end
-
-function preimage(f::OscarSingularCoefficientRingMapFqField, a::Singular.n_Zn)
-  parent(a) !== codomain(f) && error("Element not in codomain")
-  return domain(f)(a)
+  return domain(f)(ZZ(BigInt(a)))
 end
 
 function preimage(f::OscarSingularCoefficientRingMapFqField, a::Singular.n_unknownsingularcoefficient)

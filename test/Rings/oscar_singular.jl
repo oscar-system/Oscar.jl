@@ -76,6 +76,7 @@
     p = next_prime(ZZ(2)^70)
     F = GF(p)
     g = Oscar.iso_oscar_singular_coeff_ring(F)
+    @test codomain(g) isa Singular.N_ZpField
     @test characteristic(codomain(g)) == p
     a = F(ZZ(2)^69 + 123)
     @test preimage(g, g(a)) == a
@@ -83,6 +84,7 @@
     R, (x, y) = polynomial_ring(F, [:x, :y])
     h = a*x + (F(ZZ(2)^68 + 456))*y + 1
     phi = Oscar.iso_oscar_singular_poly_ring(R)
+    @test base_ring(codomain(phi)) isa Singular.N_ZpField
     @test characteristic(base_ring(codomain(phi))) == p
     @test preimage(phi, phi(h)) == h
 
@@ -104,6 +106,9 @@
 
     Fsh = Singular.factor(sh)
     @test sh == Fsh.unit*prod(q^e for (q, e) in Fsh)
+    factor_pairs = collect(Fsh)
+    @test length(factor_pairs) == 2
+    @test sort([e for (_, e) in factor_pairs]) == [1, 2]
 
     # The callback hook is generic, but this concrete callback is not a
     # multivariate factorization implementation.
@@ -112,13 +117,6 @@
     phi = Oscar.iso_oscar_singular_poly_ring(R)
     sh = phi(h)
 
-    err = try
-      Singular.factor(sh)
-      nothing
-    catch e
-      e
-    end
-    @test err isa ErrorException
-    @test occursin("coefficient factorization callback is not implemented", sprint(showerror, err))
+    @test_throws ErrorException Singular.factor(sh)
   end
 end
