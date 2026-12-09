@@ -204,8 +204,7 @@ end
 
 function load_object(s::DeserializerState,
                      tp::TypeAndParams{<:NonSimpleNumField, <:PolyRing})
-  p = params(tp)
-  def_pols = load_object(s, TypeAndParams(Vector{PolyRingElem}, p), :def_pols)
+  def_pols = load_object(s, TypeAndParams(Vector{PolyRingElem}, params(tp)), :def_pols)
   vars = load_node(s, :vars) do
     return load_json(s, Vector{Symbol})
   end
@@ -564,12 +563,8 @@ function save_object(s::SerializerState, P::PadicField)
 end
 
 function load_object(s::DeserializerState, ::Type{PadicField})
-  prime_num = load_node(s, :prime) do
-    return parse(ZZRingElem, load_json(s, String))
-  end
-  precision = load_node(s, :precision) do
-    return parse(Int64, load_json(s, String))
-  end
+  prime_num = load_object(s, ZZRingElem, :prime)
+  precision = load_object(s, Int, :precision)
   return PadicField(prime_num, precision)
 end
 

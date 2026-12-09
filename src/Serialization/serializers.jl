@@ -27,8 +27,8 @@ struct MultiFileRefSerializer <: MultiFileSerializer
   ref_files::Vector{String}
 end
 MultiFileRefSerializer() = MultiFileRefSerializer("", :none, String[])
-MultiFileRefSerializer(basepath::String) = MultiFileRefSerializer(basepath, :none, String[])
-MultiFileRefSerializer(basepath::String, compression::Symbol) = MultiFileRefSerializer(basepath, compression, String[])
+MultiFileRefSerializer(basepath::AbstractString) = MultiFileRefSerializer(basepath, :none, String[])
+MultiFileRefSerializer(basepath::AbstractString, compression::Symbol) = MultiFileRefSerializer(basepath, compression, String[])
 
 basepath(serializer::MultiFileSerializer) = serializer.basepath
 
@@ -256,7 +256,6 @@ function load_json(s::DeserializerState, ::Type{T}) where T <: AbstractDict
   return JSON.parse(s.obj, T; dicttype=T)
 end
 
-
 # general loading of a reference
 
 function load_ref(s::DeserializerState)
@@ -286,34 +285,17 @@ function set_key(s::DeserializerState, key::Union{Symbol, Int, Nothing} = nothin
   s.key = key
 end
 
-function set_state_level(s::DeserializerState, key::Union{Symbol, Int})
-  if node_is_object(s)
-    d = Dict{Symbol, JSON.LazyValues}()
-    foreach(s.obj) do (k,v)
-      d[Symbol(k)] = v
-    end
-    s.obj = d[key]
-  elseif node_is_array(s)
-    a = JSON.LazyValues[]
-    foreach(s.obj) do v
-      push!(a, v)
-    end
-    s.obj = a[key]
-  else
-    s.obj = s.obj[key]
-  end
-end
-
 function load_node(f::Function, s::DeserializerState,
                    key::Union{Symbol, Int, Nothing} = nothing)
-  if node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String)))
+  if node_is_ref(s)
     return load_ref(s)
   end
 
   !isnothing(key) && set_key(s, key)
   lazy_obj = s.obj
   if !isnothing(s.key)
-    set_state_level(s, s.key)
+    s.obj = s.obj[s.key]
+    JSON.gettype(s.obj) == JSON.JSONTypes.NULL && (s.obj = nothing)
   end
   s.key = nothing
   if isnothing(s.obj)
@@ -329,15 +311,14 @@ function load_array_node(f::Function, s::DeserializerState,
                          key::Union{Symbol, Int, Nothing} = nothing;
                          entry_type::Type = Any)
   load_node(s, key) do
-    i = 1
-    result = entry_type[]
-    sizehint!(result, length(s.obj))
-    foreach(s.obj) do v
+    entries = JSON.LazyValue[]
+    foreach(v -> push!(entries, v), s.obj)
+    result = map(enumerate(entries)) do (i, v)
+      JSON.gettype(v) == JSON.JSONTypes.NULL && return nothing
       s.obj = v
-      push!(result, f(i))
-      i += 1
+      f(i)
     end
-    return result
+    return entry_type === Any ? result : convert(Vector{entry_type}, result)
   end
 end
 
@@ -366,12 +347,12 @@ end
 
 function deserializer_open(io::IO, serializer::MultiFileRefSerializer, with_attrs::Bool)
   obj = JSON.lazy(io)
-  ref_files = obj[:_ref_files][]
+  ref_files = get(obj, :_ref_files, nothing)
   if !isnothing(ref_files)
     prefix = basepath(serializer)
     prefix_dir = isempty(dirname(prefix)) ? pwd() : dirname(prefix)
     foreach(ref_files) do fname
-      filepath = joinpath(prefix_dir, string(fname))
+      filepath = joinpath(prefix_dir, fname[])
       if endswith(filepath, ".gz")
         open(CodecZlib.GzipDecompressorStream, filepath) do file
           load(file)
@@ -387,9 +368,6 @@ function deserializer_open(io::IO, serializer::MultiFileRefSerializer, with_attr
 end
 
 function deserializer_open(io::IO, serializer::IPCSerializer, with_attrs::Bool) 
-  # Using a JSON3.Object from JSON3 version 1.13.2 causes
-  # put_type_and_params to hang
-  #obj = JSON3.read(io)
   str = readuntil(io, '}'; keep=true)
   while !JSON.isvalidjson(str)
     str *= readuntil(io, '}'; keep=true)

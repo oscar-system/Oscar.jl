@@ -283,6 +283,7 @@ end
   @test degree(g) == 2
 
   @test order(permutation_group(3, [cperm(1:3)])) == 3
+  @test order(permutation_group(ZZ(3), [cperm(1:3)])) == 3
   @test order(permutation_group(5, [cperm(1:3, 4:5), cperm(1:4)])) == 120
 end
 
@@ -489,4 +490,39 @@ end
 
   @test hash(c) == hash(one(g))
   @test hash(a) == hash(b) # same degree
+
+  # GAP stores `a` with 4 byte images and `b` with 2 byte images
+  g = symmetric_group(70001)
+  a = cperm(g, 1:2, 70000:70001) * cperm(g, 70000:70001)
+  b = g(cperm(1:2))
+  @test a == b
+  @test hash(a) == hash(b)
+
+  # images that do not fit into 2 bytes
+  a = cperm(g, 1:2, 70000:70001)
+  b = cperm(g, 70000:70001) * cperm(g, 1:2)
+  @test a == b
+  @test hash(a) == hash(b)
+end
+
+@testset "printing" begin
+  p = @perm (1,2)(10,20)(100,200)(1000,2000)
+
+  # Tuples of screen width + expected abbreviated string for this width
+  expected = [(1, "(...)"),
+              (12, "(...)"),
+              (13, "(1,2)(...)"),
+              (19, "(1,2)(...)"),
+              (20, "(1,2)(10,20)(...)"),
+              (28, "(1,2)(10,20)(...)"),
+              (29, "(1,2)(10,20)(100,200)(...)"),
+              (33, "(1,2)(10,20)(100,200)(...)"),
+              (34, "(1,2)(10,20)(100,200)(1000,...)"),
+              (39, "(1,2)(10,20)(100,200)(1000,...)"),
+              (40, "(1,2)(10,20)(100,200)(1000,2000)")]
+
+  for (w, s) in expected
+    t = repr("text/plain", p; context=IOContext(stdout,:displaysize=>(40,w),:limit=>true))
+    @test s == t
+  end
 end

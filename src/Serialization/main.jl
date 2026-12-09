@@ -59,14 +59,13 @@ end
 ################################################################################
 # Serialization info
 
-function serialization_version_info(ns_dict::AbstractDict{Symbol, Any})
-  ns = ns_dict[:_ns]
+function serialization_version_info(obj::AbstractDict{Symbol, Any})
+  ns = obj[:_ns]
   version_info = ns[:Oscar][2]
   return version_number(version_info)
 end
 
 serialization_version_info(obj::JSON.LazyValue) = version_number(obj[:_ns][:Oscar][2][])
-
 
 function version_number(v_number::String)
   return VersionNumber(v_number)
@@ -139,6 +138,11 @@ function node_is_object(s::DeserializerState)::Bool
   return JSON.gettype(s.obj) == JSON.JSONTypes.OBJECT
 end
 
+# a string node holding a UUID refers to an entry of `_refs`
+function node_is_ref(s::DeserializerState)::Bool
+  return node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String)))
+end
+
 function decode_type(s::String)
   return get(reverse_type_map, s) do
     error("unsupported type '$s' for decoding")
@@ -167,20 +171,24 @@ function decode_type(s::DeserializerState)::Type
 
   if haskey(s, type_key)
     return load_node(s, type_key) do
-      decode_type(s)
+      obj = decode_type(s)
+      obj isa AbstractDict && return obj["default"]
+      return obj
     end
   end
 
   if haskey(s, :name)
     if haskey(s, :_instance)
-      name = load_node(s, :name) do; load_json(s, String); end
-      instance = load_node(s, :_instance) do; load_json(s, String); end
+      name = load_object(s, String, :name)
+      instance = load_object(s, String, :_instance)
       return get(reverse_type_map[name], instance) do
         error("unsupported instance '$instance' for decoding")
       end
     else
       return load_node(s, :name) do
-        decode_type(s)
+        obj = decode_type(s)
+        obj isa AbstractDict && return obj["default"]
+        return obj
       end
     end
   end
@@ -222,7 +230,7 @@ end
 TypeAndParams(T::Type, args::Pair...) = TypeAndParams(T, args)
 
 params(tp::TypeAndParams) = tp.params
-type(tp::TypeAndParams) = tp.type
+Oscar.type(tp::TypeAndParams) = tp.type
 
 function Base.getindex(tp::TypeAndParams{T, <:Tuple{Vararg{Pair}}}, key::Symbol) where T
   for (k, v) in tp.params
@@ -245,12 +253,12 @@ details and examples.
 """
 type_and_params(obj::T) where T = TypeAndParams(T, nothing)
 
-function Base.show(io::IO, tp::TypeAndParams{T, <:Tuple}) where T
+function Base.show(io::IO, tp::TypeAndParams{T, Tuple}) where T
   if is_terse(io)
-    print(io, "Type and parameters for $T")
+    print(io, "Type parameters for $T")
   else
     io = pretty(io)
-    print(io, "Type and parameters for $T")
+    print(io, "Type parameters for $T")
     for param in params(tp)
       println(io, "")
       print(terse(io), Lowercase(), param)
@@ -260,10 +268,10 @@ end
 
 function Base.show(io::IO, tp::TypeAndParams{T, S}) where {T, S}
   if is_terse(io)
-    print(io, "Type and parameters for $T")
+    print(io, "Type parameters for $T")
   else
     io = pretty(io)
-    print(io, "Type and parameters for $T ")
+    print(io, "Type parameters for $T ")
     print(terse(io), Lowercase(), params(tp))
   end
 end
@@ -425,7 +433,7 @@ function load_type_array_params(s::DeserializerState)
   load_array_node(s) do _
     T = decode_type(s)
     if node_is_string(s)
-      !isnothing(tryparse(UUID, load_json(s, String))) && return load_ref(s)
+      node_is_ref(s) && return load_ref(s)
       return TypeAndParams(T, nothing)
     end
     haskey(s, type_key) && return load_typed_object(s)
@@ -435,8 +443,7 @@ end
 
 function load_type_and_params(s::DeserializerState, T::Type)
   if node_is_string(s)
-    val = load_json(s, String)
-    !isnothing(tryparse(UUID, val)) && return TypeAndParams(T, load_ref(s))
+    node_is_ref(s) && return TypeAndParams(T, load_ref(s))
     return TypeAndParams(T, nothing)
   end
   if haskey(s, :params)
@@ -447,8 +454,12 @@ function load_type_and_params(s::DeserializerState, T::Type)
         U = decode_type(s)
         if Base.issingletontype(U)
           p = U()
+        elseif node_is_ref(s)
+          # a reference: the param is the referenced object itself
+          p = load_ref(s)
         else
-          p = params(load_type_and_params(s, U))
+          # a nested type node: keep its type, matching `type_and_params`
+          p = load_type_and_params(s, U)
         end
       # handle cases where type_and_params is a dict of params
       elseif !haskey(s, type_key)
@@ -463,8 +474,7 @@ function load_type_and_params(s::DeserializerState, T::Type)
             end
             U = decode_type(s)
             if node_is_string(s)
-              uuid_str = load_json(s, String)
-              !isnothing(tryparse(UUID, uuid_str)) && return load_ref(s)
+              node_is_ref(s) && return load_ref(s)
               return TypeAndParams(U, nothing)
             end
             return load_type_and_params(s, U)
@@ -500,7 +510,7 @@ function load_typed_object(s::DeserializerState; override_params::Any = nothing)
     tp = load_type_and_params(s, T, type_key)
     tp = TypeAndParams(type(tp), override_params)
   else
-    node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String))) && return load_ref(s)
+    node_is_ref(s) && return load_ref(s)
     tp = load_type_and_params(s, T, type_key)
   end
   Base.issingletontype(type(tp)) && return type(tp)()
@@ -529,6 +539,58 @@ load_object(s::DeserializerState, tp::TypeAndParams{Vector{T}, Nothing}) where T
 load_object(s::DeserializerState, tp::TypeAndParams{Matrix{T}, Nothing}) where T = load_object(s, Matrix{T})
 load_object(s::DeserializerState, tp::TypeAndParams{Array{T, N}, Nothing}) where {T, N} = load_object(s, Array{T, N})
 load_object(s::DeserializerState, tp::TypeAndParams{Set{T}, Nothing}) where T = load_object(s, Set{T})
+
+################################################################################
+# Backwards compatibility with the `load_object(s, T, params)` convention
+#
+# External code may still define `load_object(s, ::Type{<:T}, params)` and call
+# `load_object(s, T, params)` or `load(file; params=...)` with the old
+# representation of the parameters: a `Dict{Symbol, Any}` for named parameters
+# and a `Type` for type-only parameters.
+
+# old -> new representation of parameters
+_modern_params(p::Dict{Symbol}) = Tuple(k => _modern_params(v) for (k, v) in p)
+_modern_params(p::Type) = TypeAndParams(p, nothing)
+_modern_params(p::Tuple) = map(_modern_params, p)
+_modern_params(p::NamedTuple) = map(_modern_params, p)
+_modern_params(p) = p
+
+# new -> old representation of parameters
+_legacy_params(p::Tuple{Vararg{Pair}}) = Dict{Symbol, Any}(k => _legacy_params(v) for (k, v) in p)
+_legacy_params(tp::TypeAndParams{T, Nothing}) where T = T
+_legacy_params(tp::TypeAndParams) = _legacy_params(params(tp))
+_legacy_params(p::Tuple) = map(_legacy_params, p)
+_legacy_params(p::NamedTuple) = map(_legacy_params, p)
+_legacy_params(p) = p
+
+# calls with the old convention
+load_object(s::DeserializerState, T::Type, params::Any) =
+  load_object(s, TypeAndParams(T, _modern_params(params)))
+
+function load_object(s::DeserializerState, T::Type, params::Any,
+                     key::Union{Symbol, Int})
+  load_node(s, key) do
+    load_object(s, T, params)
+  end
+end
+
+# methods that match `load_object(s, T, legacy)` without being a legacy definition
+const _legacy_call_shims = (
+  which(load_object, Tuple{DeserializerState, Type, Any}),
+  which(load_object, Tuple{DeserializerState, Type, Symbol}),
+)
+
+# definitions with the old convention: when no method takes the `TypeAndParams`,
+# fall back to a `load_object(s, ::Type{<:T}, params)` method, if there is one
+function load_object(s::DeserializerState, tp::TypeAndParams{T, S}) where {T, S}
+  legacy = _legacy_params(params(tp))
+  if !(which(load_object, Tuple{typeof(s), Type{T}, typeof(legacy)}) in _legacy_call_shims)
+    return load_object(s, T, legacy)
+  end
+  modern = _modern_params(params(tp))
+  modern === params(tp) && throw(MethodError(load_object, (s, tp)))
+  return load_object(s, TypeAndParams(T, modern))
+end
 
 ################################################################################
 # serializing attributes
@@ -865,30 +927,26 @@ end
 
 function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_attrs::Bool)
   s = deserializer_open(io, serializer, with_attrs)
-  if :id in propertynames(s.obj)
-    id = JSON.parse(s.obj[:id], UUID)
+  if haskey(s, :id)
+    id = load_node(s, :id) do
+      load_json(s, UUID)
+    end
     if haskey(global_serializer_state.id_to_obj, id)
       return global_serializer_state.id_to_obj[id]
     end
   end
 
   # handle different namespaces
-  polymake_obj = load_node(s) do
-    @req :_ns in propertynames(s.obj) "Namespace is missing"
-    outer_obj = s.obj
-    load_node(s, :_ns) do
-      if :polymake in propertynames(s.obj)
-        return load_from_polymake(JSON.parse(outer_obj; dicttype=Dict{Symbol, Any}))
-      end
-    end
+  @req haskey(s, :_ns) "Namespace is missing"
+  is_polymake = load_node(s, :_ns) do
+    haskey(s, :polymake)
   end
-  if !isnothing(polymake_obj)
-    return polymake_obj
-  end
+  is_polymake && return load_from_polymake(load_json(s, Dict{Symbol, Any}))
 
-  load_node(s, :_ns) do
-    @req :Oscar in propertynames(s.obj) "Not an Oscar object"
+  is_oscar = load_node(s, :_ns) do
+    haskey(s, :Oscar)
   end
+  @req is_oscar "Not an Oscar object"
 
   # deal with upgrades
   file_version = load_node(s) do
@@ -901,7 +959,6 @@ function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_att
   # by hash characters rather than by upgrade state, which can wrongly skip upgrades.
   if effective_upgrade_version(file_version) < version(last(upgrade_scripts))
     # we need a mutable dictionary
-    #jsondict = copy(s.obj[])
     jsondict = upgrade(file_version, load_json(s, Dict{Symbol, Any}))
     jsondict_str = JSON.json(jsondict)
     s = deserializer_open(IOBuffer(jsondict_str),
@@ -1022,7 +1079,7 @@ defined by
 
 julia> tp = type_and_params(psi);
 
-julia> load("phi.mrdi", type_and_params(psi))
+julia> load("phi.mrdi", tp)
 Ring homomorphism
   from multivariate polynomial ring in 2 variables over QQ
   to multivariate polynomial ring in 2 variables over QQ
@@ -1080,6 +1137,8 @@ end
 
 function load(io::IO; params::Any=nothing, type::Any=nothing,
               serializer::OscarSerializer=JSONSerializer(), with_attrs::Bool=true)
+  # backwards compatibility: the `params` keyword used to take a `TypeAndParams`
+  params isa TypeAndParams && return load(io, params; serializer, with_attrs)
   _load_with_state(io, serializer, with_attrs) do s
     if type !== nothing
       U = load_node(s, type_key) do
@@ -1100,19 +1159,9 @@ function load(io::IO; params::Any=nothing, type::Any=nothing,
   end
 end
 
-function load(filename::String, tp::TypeAndParams; kwargs...)
-  if endswith(filename, ".gz")
-    open(CodecZlib.GzipDecompressorStream, filename) do file
-      return load(file, tp; kwargs...)
-    end
-  else
-    open(filename) do file
-      return load(file, tp; kwargs...)
-    end
-  end
-end
-
-function load(filename::String; serializer::OscarSerializer=JSONSerializer(), kwargs...)
+# `args` is empty or a single `TypeAndParams`
+function load(filename::String, args::TypeAndParams...;
+              serializer::OscarSerializer=JSONSerializer(), kwargs...)
   if serializer isa MultiFileRefSerializer
     if endswith(filename, ".mrdi.gz")
       main_file = filename
@@ -1128,20 +1177,20 @@ function load(filename::String; serializer::OscarSerializer=JSONSerializer(), kw
     compression = endswith(main_file, ".gz") ? :gzip : :none
     if compression == :gzip
       open(CodecZlib.GzipDecompressorStream, main_file) do file
-        return load(file; serializer=MultiFileRefSerializer(prefix, compression), kwargs...)
+        return load(file, args...; serializer=MultiFileRefSerializer(prefix, compression), kwargs...)
       end
     else
       open(main_file) do file
-        return load(file; serializer=MultiFileRefSerializer(prefix), kwargs...)
+        return load(file, args...; serializer=MultiFileRefSerializer(prefix), kwargs...)
       end
     end
   elseif endswith(filename, ".gz")
     open(CodecZlib.GzipDecompressorStream, filename) do file
-      return load(file; serializer=serializer, kwargs...)
+      return load(file, args...; serializer=serializer, kwargs...)
     end
   else
     open(filename) do file
-      return load(file; serializer=serializer, kwargs...)
+      return load(file, args...; serializer=serializer, kwargs...)
     end
   end
 end

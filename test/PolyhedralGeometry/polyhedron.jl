@@ -405,7 +405,7 @@
       @test issubset(pnf, dbbpnf)
       @test n_facets(dbbpnf) <= 40
 
-      pqb = n_gon(7)
+      pqb = n_gon(8)
       dbbpqb = rand_dual_bounding_body(Oscar.get_seeded_rng(), pqb, 10)
       @test dbbpqb isa Polyhedron{QQBarFieldElem}
       @test issubset(pqb, dbbpqb)
@@ -949,6 +949,9 @@ end
       Oscar.pm_object(j), Polymake.polytope.johnson_solid(i)
     )
   end
+
+  @test n_vertices(tetrahedron(QQ)) == 4
+  @test tetrahedron(QQ) isa Polyhedron{QQFieldElem}
 
   let p = platonic_solid("dodecahedron")
     @test is_platonic_solid(p)

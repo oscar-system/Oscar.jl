@@ -1,3 +1,6 @@
+using Test
+using Oscar
+
 @testset "uov module structure" begin
   # Test that all parameter sets are defined
   @test isdefined(Oscar, :uov_1p)
@@ -28,10 +31,10 @@ end
 
 @testset "uov functions exported" begin
   # Test that functions are exported
-  @test isdefined(Oscar, :keygen)
-  @test isdefined(Oscar, :sign)
-  @test isdefined(Oscar, :verify)
-  @test isdefined(Oscar, :open)
+  @test hasmethod(keygen, Tuple{typeof(uov_1p)})
+  @test hasmethod(sign, Tuple{typeof(uov_1p), Vector{UInt8}, Vector{UInt8}})
+  @test hasmethod(verify, Tuple{typeof(uov_1p), Vector{UInt8}, Vector{UInt8}, Vector{UInt8}})
+  @test hasmethod(open, Tuple{typeof(uov_1p), Vector{UInt8}, Vector{UInt8}})
 end
 
 @testset "uov signing and verification" begin
@@ -84,5 +87,5 @@ end
   pk, sk = keygen(uov)
   msg = UInt8[1, 2, 3]
   sm = vcat(msg, sign(uov, msg, sk))
-  @test msg == uov_open(uov, sm, pk)
+  @test msg == open(uov, sm, pk)
 end

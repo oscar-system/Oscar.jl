@@ -95,15 +95,12 @@ push!(upgrade_scripts_set, UpgradeScript(
         elseif !isempty(const_data)
           error("missed construction data")
         end
-        delete!(dict[:data], :lie_algebra)
-        delete!(dict[:data], :construction_data)
       elseif type_name == "LinearLieAlgebra"
         dict[:_type] = Dict{Symbol, Any}(
           :name => dict[:_type],
           :params => Dict{Symbol, Any}(
             :base_ring => dict[:data][:base_ring]
           ))
-        delete!(dict[:data], :base_ring)
       elseif type_name == "DirectSumLieAlgebra"
         dict[:_type] = Dict{Symbol, Any}(
           :name => dict[:_type],
@@ -111,8 +108,6 @@ push!(upgrade_scripts_set, UpgradeScript(
             :base_ring => dict[:data][:base_ring],
             :summands => dict[:data][:summands]
           ))
-        delete!(dict[:data], :base_ring)
-        delete!(dict[:data], :summands)
       elseif type_name == "AbstractLieAlgebra"
         if haskey(dict[:data], :root_system)
           dict[:_type] = Dict{Symbol, Any}(
@@ -122,7 +117,6 @@ push!(upgrade_scripts_set, UpgradeScript(
             :root_system => dict[:data][:root_system]
 
           ))
-          delete!(dict[:data], :root_system)
         else
           dict[:_type] = Dict{Symbol, Any}(
             :name => dict[:_type],
@@ -131,19 +125,15 @@ push!(upgrade_scripts_set, UpgradeScript(
             ))
         end
         dict[:attrs] = dict[:data][:attrs]
-        delete!(dict[:data], :base_ring)
-        delete!(dict[:data], :attrs)
-      elseif type_name == "FracField"
+      elseif type_name in [
+        "FracField", "LaurentSeriesField", "SeriesRing", "LaurentSeriesRing"
+        ]
         dict[:_type] = Dict{Symbol, Any}(
           :name => dict[:_type],
           :params => dict[:data][:base_ring]
         )
-      elseif type_name in ["LaurentSeriesField", "SeriesRing", "LaurentSeriesRing"]
-        dict[:_type] = Dict{Symbol, Any}(
-          :name => dict[:_type],
-          :params => dict[:data][:base_ring]
-        )
-        delete!(dict[:data], :base_ring)
+        delete!(dict, :base_ring)
+        dict[:data] = dict[:data]
       elseif type_name in ["MatSpace", "SMatSpace"]
         dict[:_type] = Dict{Symbol, Any}(
           :name => type_name,
@@ -181,7 +171,7 @@ push!(upgrade_scripts_set, UpgradeScript(
       elseif type_name in ["AbsNonSimpleNumField", "Hecke.RelNonSimpleNumField"]
         dict[:_type] = Dict{Symbol, Any}(
           :name => dict[:_type],
-          :params => dict[:data][:def_pols][:_type][:params]
+          :params => dict[:data][:def_pols][:_type][:params][:params]
         )
         dict[:data] = Dict{Symbol, Any}(
           :vars => dict[:data][:vars],
@@ -317,12 +307,17 @@ push!(upgrade_scripts_set, UpgradeScript(
         end
         dict[:_type][:params] = [subdict[:_type] for subdict in upgraded_subtypes]
         dict[:data] = [subdict[:data] for subdict in upgraded_subtypes]
+      elseif type_name == "Hecke.QuadSpace"
+        if dict[:_type][:params] isa AbstractDict
+          dict[:_type][:params] = dict[:_type][:params][:params]
+        end
       elseif type_name == "ZZLat"
+        ambient_space = dict[:data][:ambient_space]
         dict[:_type] = Dict{Symbol, Any}(
           :name => type_name,
           :params => Dict{Symbol, Any}(
-            :basis => dict[:data][:basis][:_type],
-            :ambient_space => dict[:data][:ambient_space]
+            :basis => dict[:data][:basis][:_type][:params],
+            :ambient_space => ambient_space isa AbstractDict ? upgrade_1_4_0(s, ambient_space) : ambient_space
           )
         )
         dict[:data] = dict[:data][:basis][:data]
@@ -331,8 +326,8 @@ push!(upgrade_scripts_set, UpgradeScript(
           :name => type_name,
           :params => Dict{Symbol, Any}(
             :order => dict[:data][:order][:_type],
-            :isom => dict[:data][:isom][:_type],
-            :quad_space => dict[:data][:quad_space]
+            :isom => dict[:data][:isom][:_type][:params],
+            :quad_space => dict[:data][:quad_space] isa AbstractDict ? upgrade_1_4_0(s, dict[:data][:quad_space]) : dict[:data][:quad_space]
           )
         )
         if dict[:data][:order][:_type] == "Base.Int"
@@ -346,10 +341,18 @@ push!(upgrade_scripts_set, UpgradeScript(
           :name => type_name,
           :params => Dict{Symbol, Any}(
             :ambient_space => quad_space,
-            :basis => dict[:data][:basis][:_type],
+            :basis => dict[:data][:basis][:_type][:params],
           )
         )
         dict[:data] = dict[:data][:basis][:data]
+      elseif type_name == "LinearProgram"
+        if !(dict[:_type][:params] == "QQField")
+          
+        end
+      elseif type_name == "MixedIntegerLinearProgram"
+        if !(dict[:_type][:params] == "QQField")
+          
+        end
       elseif type_name in [
         "Polyhedron", "Cone", "PolyhedralComplex", "PolyhedralFan",
         "SubdivisionOfPoints"
@@ -417,6 +420,7 @@ push!(upgrade_scripts_set, UpgradeScript(
             :name => type_name,
             :params => dict[:data][:X][:wholeGroup]
           )
+
         else
           dict[:_type] = Dict{Symbol, Any}(
             :name => type_name,
@@ -425,8 +429,8 @@ push!(upgrade_scripts_set, UpgradeScript(
               :data => dict[:data][:X]
             )
           )
+          dict[:data] = dict[:data][:X]
         end
-        dict[:data] = []
       elseif type_name in ["PcGroup", "SubPcGroup"]
         if dict[:data][:X] isa String
           dict[:_type] = Dict{Symbol, Any}(
@@ -446,8 +450,8 @@ push!(upgrade_scripts_set, UpgradeScript(
               :data => dict[:data][:X]
             )
           )
+          dict[:data] = dict[:data][:X]
         end
-        dict[:data] = []
         
       elseif type_name == "GAP.GapObj" || type_name == "GapObj"
         dict[:_type] = "GapObj"
@@ -480,7 +484,7 @@ push!(upgrade_scripts_set, UpgradeScript(
         else
           dict[:_type] = Dict{Symbol, Any}(
             :name => type_name,
-            :params => dict[:data][:polyhedral_complex][:_type]
+            :params => dict[:data][:polyhedral_complex][:_type][:params]
           )
           dict[:data][:polyhedral_complex] = dict[:data][:polyhedral_complex][:data]
         end
@@ -521,7 +525,6 @@ push!(upgrade_scripts_set, UpgradeScript(
           :name => type_name,
           :params => dict[:data][:root_system]
         )
-        dict[:data] = Dict{Symbol, Any}()
       elseif type_name == "MPolyQuoRing"
         ord_data = dict[:data][:ordering]
         dict[:_type] = Dict{Symbol, Any}(

@@ -223,12 +223,7 @@ function _maybe_load(
   s::DeserializerState, ::Type{T}, key::Symbol, tp::TypeAndParams
 ) where {S,T<:Dict{String,S}}
   if haskey(s, key)
-    val = tp[key]
-    if val isa TypeAndParams
-      return load_object(s, val, key)
-    end
-    dict_params = val isa Dict ? val : Dict(:key_params => nothing, :value_params => val)
-    return load_object(s, TypeAndParams(T, dict_params), key)
+    return load_object(s, TypeAndParams(T, params(tp[key])), key)
   end
   return T()
 end

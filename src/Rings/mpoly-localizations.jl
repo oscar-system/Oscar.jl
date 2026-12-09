@@ -743,10 +743,8 @@ end
 function product(T::MPolyProductOfMultSets{BRT, BRET, RT, RET}, U::MST) where {BRT, BRET, RT, RET, MST<:AbsMPolyMultSet{BRT, BRET, RT, RET}}
   R = ring(T)
   R == ring(U) || error("multiplicative sets do not belong to the same ring")
-  for V in sets(T)
-    issubset(U, T) && return T
-  end
-  new_sets = U
+  issubset(U, T) && return T
+  new_sets = AbsMPolyMultSet{BRT, BRET, RT, RET}[U]
   for V in sets(T)
     issubset(V, U) || push!(new_sets, V)
   end
@@ -856,7 +854,8 @@ function product(
     a in U || (push!(keep_denom, a))
   end
   length(keep_denom) == 0 && return U
-  return MPolyProductOfMultSets(vcat(sets(U), MPolyPowersOfElement(keep_denom)))
+  new_sets = AbsMPolyMultSet{BRT, BRET, RT, RET}[sets(U)..., MPolyPowersOfElement(R, keep_denom)]
+  return MPolyProductOfMultSets(R, new_sets)
 end
 function product(
     U::MPolyProductOfMultSets{BRT, BRET, RT, RET},
@@ -1191,6 +1190,8 @@ function divexact(p::T, q::T; check::Bool=false) where {T<:MPolyLocRingElem}
   W = parent(p)
   S = inverted_set(W)
   parent(q) == W || error("incompatible rings")
+  # 0 is a unit only in the zero ring
+  iszero(q) && !is_trivial(W) && throw(DivideError())
   a = numerator(p)
   b = denominator(p)
   c = numerator(q)

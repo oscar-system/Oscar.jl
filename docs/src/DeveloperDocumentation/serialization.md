@@ -145,22 +145,17 @@ its module — none of these can be reconstructed from their data alone. The
 
 `type_and_params` is a function you implement for your type. It returns a
 `TypeAndParams` object describing the contextual parameters needed to reconstruct
-an object. These parameters are stored in the `_type` branch of the serialized
-file (not in `data`).
+an object (parent ring, base field, ambient space, etc.). These parameters are
+stored in the `_type` branch of the serialized file, not in `data`, and objects
+with a reference are stored as shared `_refs` entries, so a context is only
+written once per file. They are passed to `load_object` as the second argument,
+whose signature should match the shape of the parameters:
 
-The distinction between `data` and `type_and_params` is:
-- **`data`** — what is unique to this particular instance (coefficients,
-  generators, matrices, etc.).
-- **`type_and_params`** — the context in which the instance lives (parent ring,
-  base field, ambient space, etc.). These are stored as `_refs` entries and
-  shared across all objects that reference the same context, so the context
-  is only written once per file.
-
-A useful heuristic: anything you would need to pass as an extra argument to
-the constructor *beyond* the raw data belongs in `type_and_params`. If calling
-`MyType(data_field_1, data_field_2)` is not enough and you also need
-`MyType(context, data_field_1, data_field_2)`, then `context` belongs in
-`type_and_params`.
+| `type_and_params` return | `load_object` signature |
+|---|---|
+| `TypeAndParams(T, nothing)` | `load_object(s, ::Type{<:T})` |
+| `TypeAndParams(T, parent_obj)` | `load_object(s, tp::TypeAndParams{T, ParentType})` |
+| `TypeAndParams(T, :a=>x, :b=>y)` | `load_object(s, tp::TypeAndParams{T, <:Tuple{Vararg{Pair}}})` |
 
 **When the default is enough:** For a singleton type like `ZZRing` that
 needs no context, the default implementation returning `nothing` is sufficient.
@@ -179,9 +174,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{<:FracField, <:Ring
   fraction_field(params(tp), cached=false)
 end
 ```
-Here `params(tp)` returns the deserialized base ring. Note that `data`
-is empty for `FracField` — everything needed for reconstruction is in
-`type_and_params`.
+Here `params(tp)` returns the deserialized base ring.
 
 **Named-pair case:** For types that need multiple distinct contextual objects
 use keyword pairs. For example `MPolyLocalizedRingHom` (a ring homomorphism
@@ -211,21 +204,16 @@ The rule: only include parameters in `type_and_params` that `load_object` actual
 needs for dispatch or reconstruction. If a type can be determined from a fixed
 concrete type at load time, it does not need to be in `type_and_params`.
 
-**Summary:** implement `type_and_params` whenever your type needs context to be
-reconstructed. The parameters you return will be serialized into the `_type`
-branch of the `mrdi` file, stored as shared `_refs` entries, and passed into
-`load_object` as the second argument. The `load_object` signature should
-match the type of the parameters:
-
-| `type_and_params` return | `load_object` signature |
-|---|---|
-| `TypeAndParams(T, nothing)` (the default) | `load_object(s, ::Type{<:T})` |
-| `TypeAndParams(T, parent_obj)` | `load_object(s, tp::TypeAndParams{T, ParentType})` |
-| `TypeAndParams(T, :a=>x, :b=>y)` | `load_object(s, tp::TypeAndParams{T, <:Tuple{Vararg{Pair}}})` |
-
 ```@docs
 TypeAndParams
 ```
+
+!!! note "Previous convention"
+    Code written for the previous convention, `load_object(s, ::Type{<:T}, params)`
+    with a `Dict{Symbol, Any}` for named parameters and a `Type` for type-only
+    parameters, keeps working: such methods are found when no method for the
+    `TypeAndParams` exists, and calls of the form `load_object(s, T, params)` are
+    translated. New code should use `TypeAndParams`.
 
 #### `save_object` / `load_object`
 
@@ -233,7 +221,6 @@ These functions should be the first functions to be overloaded when
 implementing the serialization of a new type.
 The functions `save_data_dict` and `save_data_array` are helper functions
 that structure the serialization.
-
 The examples below show how to use them to structure data
 as an array or dict. Each nested call to `save_data_dict` or `save_data_array`
 should be called with a key that can be passed as the second parameter.
@@ -246,7 +233,7 @@ function save_object(s::SerializerState, obj::NewType)
   save_data_array(s) do
     save_object(s, obj.1)
     save_object(s, obj.2)
-    save_data_dict(s) do
+   save_data_dict(s) do
       save_object(s, obj.3, :key1)
       save_object(s, obj.4, :key2)
     end
@@ -285,56 +272,77 @@ function load_object(s::DeserializerState, ::Type{<:NewType})
 end
 ```
 
-##### `save_typed_object` inside `save_object`
+The callback passed to `load_array_node` receives only the index `i` of the
+current entry; the entry itself is available as `s.obj` (callbacks of
+`load_node` take no arguments). `s.obj` is a `JSON.LazyValue`; use
+`load_json(s, T)` to parse it into a Julia value of type `T`, for example
+`load_json(s, String)`, and `node_is_string(s)` or `node_is_array(s)` to
+check what kind of JSON value it holds. Entries that are `null` in the file are
+returned as `nothing` without calling the callback. The result is a vector whose
+element type is the narrowest common type of the loaded entries; pass
+`entry_type=T` to get a `Vector{T}`.
 
-Do not call `save_typed_object` from within a `save_object` implementation.
-The serialization format is structured as two separate subtrees: a type tree
-and a data tree. All type information — including the types of nested objects —
-must be fully described in the type tree (via `type_and_params`) so that the
-deserializer can resolve all types before touching the data tree. Embedding
-a `save_typed_object` call inside `save_object` breaks this invariant by
-writing type information into the data subtree, making the format harder to
-validate, upgrade, and parse generically.
-
-If a field of your type has a statically unknown type at load time, the
-correct approach is to expose that type through `type_and_params` rather than
-inlining it into the data:
-
+##### Example 2
 ```julia
-# Wrong: type information buried in data
 function save_object(s::SerializerState, obj::NewType)
   save_data_dict(s) do
-    save_typed_object(s, obj.field, :field)  # do not do this
+    save_object(s, obj.1, :key1)
+    save_data_array(s, :key2) do
+      save_object(s, obj.3)
+      save_typed_object(s, obj.4) # This is ok
+    end
   end
 end
+```
+This will result in a data format that looks like this.
 
-# Correct: type information goes through type_and_params
-type_and_params(obj::NewType) = TypeAndParams(typeof(obj), :field => type_and_params(obj.field))
+```json
+{
+  "key1": obj.1,
+  "key2":[
+    obj.3,
+    {
+      "type": "Type of obj.4",
+      "data": obj.4
+    }
+  ]
+}
+```
 
-function save_object(s::SerializerState, obj::NewType)
-  save_data_dict(s) do
-    save_object(s, obj.field, :field)
-  end
-end
+The corresponding loading function would look something like this.
+```julia
+function load_object(s::DeserializerState, tp::TypeAndParams{<:NewType, <:Tuple})
+   p = params(tp)
+   obj1 = load_object(s, TypeAndParams(Obj1Type, p[1]), :key1)
+
+   (obj3, obj4) = load_array_node(s, :key2) do i
+     if i == 1
+       load_object(s, TypeAndParams(Obj3Type, p[2]))
+     else
+       load_typed_object(s)
+     end
+   end
+   return NewType(obj1, OtherType(obj3, obj4))
+ end
 ```
 
 This is ok
 ```julia
-function save_object(s::SerializerState, obj::NewType)
+function save_object(s::SerializerState, obj:NewType)
   save_object(s, obj.1)
 end
 ```
 
 While this will throw an error
 ```julia
-function save_object(s::SerializerState, obj::NewType)
+function save_object(s::SerializerState, obj:NewType)
   save_object(s, obj.1, :key)
 end
 ```
 
-If you need a key, wrap in `save_data_dict`:
+If you insist on having a key you should use a `save_data_dict`.
 ```julia
-function save_object(s::SerializerState, obj::NewType)
+function save_object(s::SerializerState, obj:NewType)
   save_data_dict(s) do
     save_object(s, obj.1, :key)
   end
@@ -342,7 +350,8 @@ end
 
 function load_object(s::DeserializerState, ::Type{<:NewType})
   load_node(s, :key) do
-    info = do_something(load_json(s, String))
+    info = do_something(s.obj)
+
     if info
       load_object(s, OtherType)
     else
@@ -452,6 +461,91 @@ On load, `deserializer_open` opens each ref file before deserializing the main f
 Files ending in `.gz` are decompressed automatically via `GzipDecompressorStream`.
 
 
+### Testing
+
+Every type that supports serialization should have a round trip test in
+`test/Serialization/` (or in the `test` folder of the corresponding
+experimental package). These tests use the helper `test_save_load_roundtrip`,
+which is defined in `test/Serialization/setup_tests.jl` and hence available
+in all test files of that directory.
+
+```julia
+@testset "Univariate Polynomial" begin
+  mktempdir() do path
+    R, z = polynomial_ring(QQ, :z)
+    p = z^2 + 2 * z + 3
+
+    test_save_load_roundtrip(path, p) do loaded
+      @test loaded == p
+    end
+
+    test_save_load_roundtrip(path, p; params=R) do loaded
+      @test loaded == p
+    end
+  end
+end
+```
+
+The call `test_save_load_roundtrip(func, path, original; kw...)` saves
+`original` to a file in the directory `path` and loads it again in several
+ways: from a file, from a file written without references, from an `IOBuffer`,
+and from an `IOBuffer` with the type passed to `load`. Each time it tests that
+the loaded object has the same type as `original` and then calls
+`func(loaded)`, which is where the tests specific to the type belong, written
+with `@test` as usual. Afterwards the object is loaded twice more after
+calling `Oscar.reset_global_serializer_state()`, and the file is validated
+against the `mrdi` schema.
+
+The following keyword arguments are supported, any other keyword argument is
+passed on to both `save` and `load`.
+
+- `params`: passed on to `load`, use this to test loading into a given
+  parent, see the example above. Note that testing `parent(loaded) === R`
+  there would be trivially satisfied, with or without `params`, since the
+  parent is stored by its id, see below.
+- `serializer`: the serializer to use, by default `JSONSerializer()`. For the
+  multi file serializers only the first of the loads listed above is done.
+- `check_func`: a function that takes the loaded object and returns a `Bool`,
+  see below.
+
+#### `check_func`
+
+During the loads that call `func` the global serializer state still knows
+`original`, so whenever `original` is stored as a reference, which is the
+case for all types registered with `uses_id`, these loads return `original`
+itself and not a new object. Tests in `func` that compare `loaded` with
+`original` are then trivially satisfied, and they cannot detect data that is
+missing from the file.
+
+In contrast, `check_func` is called exactly once, at the very end, on the
+object from the last load. That load happens after the global serializer
+state has been reset and with `params=Oscar.type_and_params(original)`, so the
+object itself has been rebuilt from the contents of the file. Its parameters
+are not rebuilt, they are taken from `original`: for example the elements of a
+loaded vector of polynomials have the polynomial ring of `original` as their
+parent, both in `func` and in `check_func`. Hence neither of the two functions
+can test how parents are reconstructed from a file.
+
+One can still test the reconstruction of a parent by doing a round trip with
+the parent itself as the only top-level object and verifying some of its
+invariants in `check_func`. In that case `func` is still of no use, since it
+only ever sees `original`.
+
+Note that unlike `func`, the function `check_func` must not contain any
+`@test`, its return value is tested instead.
+
+A typical use is to check whether attributes were stored:
+
+```julia
+is_abelian(L) # call a function that stores an attribute
+test_save_load_roundtrip(
+  path, L; with_attrs=true,
+  check_func=loaded -> has_attribute(loaded, :is_abelian),
+) do loaded
+  # nothing to test here, since `loaded === L`
+end
+```
+
 ### Upgrades
 
 All upgrade scripts can be found in the `src/Serialization/Upgrades` folder.
@@ -496,85 +590,6 @@ function receives an `UpgradeState` and a `dict::AbstractDict{Symbol, Any}`,
 and returns the (possibly modified) dict. It is called on the top-level dict,
 which also contains `:_refs`, `:_ns` and `:id`, and then on each entry of `:_refs`.
 
-
-##### Writing an Upgrade Script
-
-An upgrade script is a function pushed into `upgrade_scripts_set`. It receives
-an `UpgradeState` and a `dict::AbstractDict{Symbol, Any}` representing a single
-serialized object node, and returns the (possibly modified) dict.
-
-The dict has the structure:
-```
-:_type => ...   # type info (name string or dict with :name/:params)
-:data  => ...   # the serialized data
-```
-
-The typical structure of an upgrade function is:
-
-```julia
-push!(upgrade_scripts_set, UpgradeScript(
-  v"X.Y.Z",
-  function upgrade_X_Y_Z(s::UpgradeState, dict::AbstractDict{Symbol, Any})
-    # 1. Recurse into containers and nested objects first
-    upgrade_recursive(upgrade_X_Y_Z, s, dict)
-
-    # 2. Determine the type name of the current node
-    if dict[:_type] isa AbstractDict && haskey(dict[:_type], :name)
-      type_name = dict[:_type][:name]
-    else
-      type_name = dict[:_type]
-    end
-
-    # 3. Apply type-specific transformations
-    if type_name == "MyType"
-      # rename a field in the data
-      dict[:data][:new_field] = pop!(dict[:data], :old_field)
-    elseif type_name == "AnotherType"
-      # change type parameter structure
-      old_params = dict[:_type][:params]
-      dict[:_type][:params] = Dict{Symbol, Any}(:renamed => old_params[:original])
-    end
-
-    return dict
-  end
-))
-```
-
-`upgrade_recursive` handles traversal into containers (`Vector`, `Matrix`,
-`Tuple`, `NamedTuple`, `Dict`) and known compound types automatically, so the
-body of the upgrade function only needs to handle the specific type changes
-introduced in that version. The format it expects for containers depends on the
-version of the running script, available as `s.version`; when an upgrade
-script changes the format of a container, `upgrade_recursive` must branch on
-that version rather than on the keys it finds.
-
-###### Common patterns
-
-**Renaming a type** — use the `rename_types` helper:
-```julia
-renamings = Dict{String,String}("OldName" => "NewName")
-return rename_types(dict, renamings)
-```
-
-**Renaming a data field**:
-```julia
-if type_name == "MyType" && haskey(dict[:data], :old_name)
-  dict[:data][:new_name] = pop!(dict[:data], :old_name)
-end
-```
-
-**Flattening a nested type-params wrapper** — if a type previously stored
-all its contextual data under a single params key and now stores them flat:
-```julia
-if type_name == "MyType" && haskey(dict[:_type][:params], :wrapper)
-  wrapper = dict[:_type][:params][:wrapper]
-  # promote each inner key to the top level
-  for (k, v) in wrapper[:params]
-    dict[:_type][:params][k] = v
-  end
-  delete!(dict[:_type][:params], :wrapper)
-end
-```
 
 ```@docs
 Oscar.Serialization.UpgradeScript

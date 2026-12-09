@@ -31,6 +31,9 @@ end
 
 type_and_params(obj::T) where {S <: Union{QQFieldElem, Float64}, T <: PolyhedralObject{S}} = TypeAndParams(T, coefficient_field(obj))
 
+type_and_params(obj::T) where {S <: Union{QQFieldElem, Float64}, T <: LinearProgram{S}} = TypeAndParams(T, coefficient_field(obj))
+type_and_params(obj::T) where {S <: Union{QQFieldElem, Float64}, T <: MixedIntegerLinearProgram{S}} = TypeAndParams(T, coefficient_field(obj))
+
 function type_and_params(obj::T) where {S, T <: PolyhedralObject{S}}
   p_dict = _polyhedral_object_as_dict(obj)
   field = p_dict[:_coeff]
@@ -42,12 +45,13 @@ function type_and_params(obj::T) where {S, T <: PolyhedralObject{S}}
   return TypeAndParams(T, :field => field, params...)
 end
 
-type_and_params(obj::T) where {S <: Union{QQFieldElem, Float64}, T <: Union{LinearProgram{S}, MixedIntegerLinearProgram{S}}} = TypeAndParams(T, coefficient_field(obj))
-
 function type_and_params(obj::T) where {S, T <: Union{LinearProgram{S}, MixedIntegerLinearProgram{S}}}
   par = params(type_and_params(feasible_region(obj)))
-  return TypeAndParams(T, par...)
+  return TypeAndParams(
+    T,
+    par...)
 end
+
 
 function save_object(s::SerializerState, obj::PolyhedralObject{S}) where S <: Union{QQFieldElem, Float64}
   save_object(s, pm_object(obj))
@@ -127,7 +131,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{<:LinearProgram, QQ
   fr = load_object(s, TypeAndParams(Polyhedron, field), :feasible_region)
   conv = load_object(s, String, :convention)
   lpcoeffs = load_node(s, :lpcoeffs) do
-    Polymake.call_function(:common, :deserialize_json_string, JSON.json(load_json(s, Dict{Symbol, Any})))
+    Polymake.call_function(:common, :deserialize_json_string, JSON.json(s.obj))
   end
   all = Polymake._lookup_multi(pm_object(fr), "LP")
   index = 0
@@ -211,14 +215,14 @@ function load_object(s::DeserializerState, tp::TypeAndParams{<:MixedIntegerLinea
     Polymake.call_function(
       :common,
       :deserialize_json_string,
-      JSON.json(load_json(s, Dict{Symbol, Any}))
+      JSON.json(s.obj)
     )
   end
   int_vars = load_node(s, :int_vars) do
     Polymake.call_function(
       :common,
       :deserialize_json_string,
-      JSON.json(load_json(s, Dict{Symbol, Any}))
+      JSON.json(s.obj)
     )
   end
 
