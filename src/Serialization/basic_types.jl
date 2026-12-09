@@ -77,7 +77,7 @@ end
 function load_object(s::DeserializerState, ::Type{T}) where {T<:Number}
   load_node(s) do
     parse(T, load_json(s, String))
-  end
+  end::T
 end
 
 @register_serialization_type PosInf
@@ -95,8 +95,6 @@ end
 @register_serialization_type Symbol
 
 function load_object(s::DeserializerState, ::Type{Symbol})
-  load_node(s) do
-    Symbol(load_json(s, String))
-  end
+  return load_json(s, Symbol)
 end
 
