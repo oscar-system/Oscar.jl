@@ -564,12 +564,8 @@ function save_object(s::SerializerState, P::PadicField)
 end
 
 function load_object(s::DeserializerState, ::Type{PadicField})
-  prime_num = load_node(s, :prime) do
-    return parse(ZZRingElem, load_json(s, String))
-  end
-  precision = load_node(s, :precision) do
-    return parse(Int64, load_json(s, String))
-  end
+  prime_num = load_object(s, ZZRingElem, :prime)
+  precision = load_object(s, Int, :precision)
   return PadicField(prime_num, precision)
 end
 
