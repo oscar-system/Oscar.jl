@@ -63,13 +63,15 @@ function run_exhaustive_tester()
   for (i, v) in enumerate(sample_spaces)
     r = rank(picard_group(v))
     ctx = Oscar.EMSToricCtx(v)
+    old_ctx = Oscar.ToricCtx(v)
     all_degrees = Iterators.product((-R:R for _ in 1:r)...)
     for my_deg_tuple in all_degrees
       my_deg = collect(my_deg_tuple)
       l = toric_line_bundle(v, my_deg)
       cc = all_cohomologies(l)
       lc = all_cohomologies_with_local_cohomology(l; ctx)
-      @req cc == lc "Found counterexample for min_k computation for variety at position $i and line bundle degree $my_deg"
+      old_lc = all_cohomologies_with_local_cohomology(l; old_ctx)
+      @req cc == lc == old_lc "Found counterexample for min_k computation for variety at position $i and line bundle degree $my_deg"
     end
   end
 end
