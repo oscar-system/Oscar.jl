@@ -1223,7 +1223,7 @@ function getindex(ctx::ToricCtxWithParams, alpha::Vector{Int}, beta::Vector{Int}
       return get!(ctx.strand_projections, (alpha, beta, d)) do
         SummandProjection(ctx[beta, alpha, d]; check=false)
       end
-    elseif ctx.pure_ctx isa EMSToricCtx && ctx.pure_ctx.algorithm == :ext
+    elseif ctx.pure_ctx isa ToricCtx && ctx.pure_ctx.algorithm == :ext
       return get!(ctx.strand_projections, (alpha, beta, d)) do
         HomologyPseudoInverse(ctx[beta, alpha, d])
       end
