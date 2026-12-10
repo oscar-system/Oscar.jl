@@ -773,6 +773,7 @@ end
 # of the `irrelevant_ideal` with these exponents.
 function set_global_exponent_vector!(ctx::ToricCtx, v::Vector{Int})
   @assert length(v) == length(cech_complex_generators(ctx)) "exponent vector needs to have the same length as the generators for the `irrelevant_ideal`"
+  isdefined(ctx, :fixed_exponent_vector) && error("global exponent vector has already been set and can not be altered in hindsight")
   ctx.fixed_exponent_vector = v
   return ctx
 end
@@ -1000,6 +1001,7 @@ end
 # Even though it's not really a vector, the name is kept for historic 
 # reasons and for probable future changes.
 function set_global_exponent_vector!(ctx::EMSToricCtx, k::Int)
+  isdefined(ctx, :fixed_exponent_vector) && error("global exponent vector has already been set and can not be altered in hindsight")
   ctx.fixed_exponent_vector = k
   return ctx
 end
