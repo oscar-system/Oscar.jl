@@ -77,3 +77,43 @@ end
   @test all(is_zero, [css[p, i, j] for j in 0:-1:-dim(X), i in 0:dim(X)+1])
 end
 
+@testset "EMSToricCtx extensions" begin
+  # test some input checks
+  n = 63
+  X = projective_space(NormalToricVariety, n)
+  @test_throws ArgumentError Oscar.EMSToricCtx(X) # No more than 63 rays are allowed
+
+  X = normal_toric_variety(normal_fan(cross_polytope(3)))
+  d = zero(grading_group(cox_ring(X)))
+  @test_throws ArgumentError Oscar.EMSToricCtx(X) # Only free class groups are supported (otherwise we cannot yet collect monomials)
+
+  # sheaf cohomology for a non-simplicial variety
+  rs = [[1, 0, 1], [0, 1, 1], [-1, 0, 1], [0, -1, 1], [0, 0, -1]]
+  fs = [[1, 2, 3, 4], [1, 2, 5], [2, 3, 5], [3, 4, 5], [4, 1, 5]]
+  X = normal_toric_variety(fs, rs)
+  @test !is_simplicial(X)
+  @test is_complete(X)
+  @test is_projective(X)
+  @test is_free(class_group(X))
+  ctx = Oscar.EMSToricCtx(X);
+  G = class_group(X)
+  coh = Oscar.cohomology_model(ctx, G[1])
+  @test [ngens(coh[i]) for i in 0:-1:-dim(X)] == [2, 0, 0, 0]
+
+  rs = [[1,0,1], [0,1,1], [-1,0,1], [0,-1,1], [0,0,-1], [-1,-2,-2]]
+  fs = [[1,2,3,4], [1,2,5], [2,3,5,6], [3,4,6], [4,1,5,6]]
+  X = normal_toric_variety(fs, rs)
+  @test !is_simplicial(X)
+  @test is_complete(X)
+  @test !is_projective(X)
+  @test is_free(class_group(X))
+
+  # functionality for spectral sequences
+  X = projective_space(NormalToricVariety, 1)
+  S = cox_ring(X)
+  K = Oscar.HomogKoszulComplex(S, gens(S))
+  css = Oscar.CohomologySpectralSequence(X, K)
+  Oscar.set_global_exponent_vector!(css, 3)
+  @test all(is_zero(css[3, i, j]) for i in 0:2, j in 0:-1:-2)
+end
+
