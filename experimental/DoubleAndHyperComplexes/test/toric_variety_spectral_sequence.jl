@@ -84,7 +84,6 @@ end
   @test_throws ArgumentError Oscar.EMSToricCtx(X) # No more than 63 rays are allowed
 
   X = normal_toric_variety(normal_fan(cross_polytope(3)))
-  d = zero(grading_group(cox_ring(X)))
   @test_throws ArgumentError Oscar.EMSToricCtx(X) # Only free class groups are supported (otherwise we cannot yet collect monomials)
 
   # sheaf cohomology for a non-simplicial variety
@@ -107,6 +106,10 @@ end
   @test is_complete(X)
   @test !is_projective(X)
   @test is_free(class_group(X))
+  ctx = Oscar.EMSToricCtx(X);
+  G = class_group(X)
+  coh = Oscar.cohomology_model(ctx, G[1])
+  @test [ngens(coh[i]) for i in 0:-1:-dim(X)] == [2, 0, 0, 0]
 
   # functionality for spectral sequences
   X = projective_space(NormalToricVariety, 1)
