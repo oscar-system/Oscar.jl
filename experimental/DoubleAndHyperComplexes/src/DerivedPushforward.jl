@@ -1896,6 +1896,14 @@ function optimal_k(ctx::EMSToricCtx, i::Int, alpha::FinGenAbGroupElem)
     n = ngens(S)
     @assert 0 <= i <= dim(X) "index out of bounds"
     @assert parent(alpha) === G "degree does not belong to the grading group"
+    # Here we can insert some (cheap!) catches of edge cases. 
+    if is_standard_graded(S) # the variety is IP^{n-1}
+      i < dim(X) && return 0
+      # i == dim(X)
+      return max([0, Int(-alpha[1]) - dim(X)])
+    end
+    
+    # the general case 
     Sigma_i = support_set(ctx, i)
     alpha_vec = elem_type(ZZ)[alpha[i] for i in 1:rank(G)]
     phi = map_from_torusinvariant_weil_divisor_group_to_class_group(X)
