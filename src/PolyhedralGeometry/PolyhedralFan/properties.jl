@@ -973,7 +973,7 @@ function Base.in(tau::Cone{T}, Sigma::PolyhedralFan{T}) where {T<:scalar_types}
   isempty(tau_rays) && return true  # The common lineality space is a face of every cone.
 
   # Find the fan rays in tau and intersect the maximal cones that contain all of them.
-  selected = findall(i -> SR[i,:] in tau, 1:nrows(SR))
+  selected = findall(i -> SR[i, :] in tau, 1:nrows(SR))
   if projection !== nothing
     TR = TR * projection
     SR = SR * projection
@@ -987,14 +987,16 @@ function Base.in(tau::Cone{T}, Sigma::PolyhedralFan{T}) where {T<:scalar_types}
   # A wider cone can contain the right number of fan rays in its interior.
   # Compare the extreme rays modulo lineality, up to positive scaling.
   primitive(v) = 1//abs(v[findfirst(!iszero, v)]) * v
-  Base.issetequal([primitive(TR[i:i,:]) for i in 1:nrows(TR)],
-                  [primitive(SR[i:i,:]) for i in selected]) || return false
+  Base.issetequal(
+    [primitive(TR[i:i, :]) for i in 1:nrows(TR)],
+    [primitive(SR[i:i, :]) for i in selected],
+  ) || return false
 
   # The intersection of the containing cones is a face. If extra rays remain,
   # seek a supporting form that vanishes on tau and is negative on those rays.
   other = setdiff(common_rays, selected)
   isempty(other) && return true
-  inequalities = (SR[other,:], fill(-1, length(other)))
+  inequalities = (SR[other, :], fill(-1, length(other)))
   equations = (TR, zeros(Int, nrows(TR)))
   return is_feasible(polyhedron(F, inequalities, equations))
 end
