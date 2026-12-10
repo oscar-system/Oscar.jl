@@ -50,7 +50,7 @@ function Base.length(amm::AllModuleMonomials{<:FreeMod, FinGenAbGroupElem})
   r = rank(F)
   R = base_ring(F)
   d = degree(amm)::FinGenAbGroupElem
-  return sum(length(get!(amm.exp_cache, d - degree(g; check=amm.check), all_exponents(R, d - degree(g); check=amm.check))) for g in gens(F); init=0)
+  return sum(length(get!(()->all_exponents(R, d - degree(g); check=amm.check), amm.exp_cache, d - degree(g; check=amm.check))) for g in gens(F); init=0)
 end
   
 function Base.iterate(amm::AllModuleMonomials{<:FreeMod, Int}, state::Nothing = nothing)
@@ -246,7 +246,7 @@ function Base.length(amm::AllModuleExponents{<:FreeMod, FinGenAbGroupElem})
   r = rank(F)
   R = base_ring(F)
   d = degree(amm)::FinGenAbGroupElem
-  return sum(length(get!(amm.exp_cache, d - dd, all_exponents(R, d - dd; check=amm.check))) for dd in degrees_of_generators(F); init=0)
+  return sum(length(get!(()->all_exponents(R, d - dd; check=amm.check), amm.exp_cache, d - dd)) for dd in degrees_of_generators(F); init=0)
 end
   
 function Base.iterate(amm::AllModuleExponents{<:FreeMod, FinGenAbGroupElem}, state::Nothing = nothing)
