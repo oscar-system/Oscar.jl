@@ -1191,7 +1191,7 @@ end
 
 function cohomology_model_projection(ctx::ToricCtxWithParams, d::FinGenAbGroupElem, i::Int)
   h = cohomology_model(ctx, d)
-  c = ctx[_minimal_exponent_vector(ctx.pure_ctx, d), d]
+  c = ctx[_minimal_exponent_vector(ctx, d), d]
   from_orig = cohomology_model_projection(ctx.pure_ctx, d, i)
   res, _, _ = change_base_ring(coefficient_map(ctx.transfer), from_orig; domain=c[i], codomain=h[i])
   return res
