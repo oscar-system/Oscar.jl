@@ -1,4 +1,7 @@
+# Local ideals of toric Cox-ring ideal sheaves.
 
+# Internal hook for lazy affine-chart evaluation (e.g. II(U)).
+# Its behavior is covered by the ideal-sheaf chart-restriction tests.
 function produce_object_on_affine_chart(
   II::ToricIdealSheafFromCoxRingIdeal, U::AbsAffineScheme
 )
