@@ -934,32 +934,27 @@ mutable struct EMSToricCtx
   S::MPolyRing
   all_monomial_cache::Dict{FinGenAbGroupElem, Vector{Vector{Int}}} # The exponent vectors of a given degree in `S`
   all_monomial_inv_dicts::Dict{FinGenAbGroupElem, Dict{Vector{Int}, Int}} # The inverses of the above lists for faster mapping
-  truncated_cech_complexes::Dict{Int, AbsHyperComplex}
-  inclusions::Dict{Tuple{Int, Int}, AbsHyperComplexMorphism}
-  projections::Dict{Tuple{Int, Int}, AbsHyperComplexMorphism}
-  strands::Dict{Tuple{Int, FinGenAbGroupElem}, AbsHyperComplex}
-  simplified_strands::Dict{Tuple{Int, FinGenAbGroupElem}, AbsHyperComplex}
-  simplified_strand_homotopies::Dict{Tuple{Int, FinGenAbGroupElem, Int}, MapFromFunc}
-  simplified_strand_inclusions::Dict{Tuple{Int, FinGenAbGroupElem, Int}, OFPModuleHom}
-  simplified_strand_projections::Dict{Tuple{Int, FinGenAbGroupElem, Int}, OFPModuleHom}
-  strand_inclusions::Dict{Tuple{Int, Int, FinGenAbGroupElem}, AbsHyperComplexMorphism}
-  strand_projections::Dict{Tuple{Int, Int, FinGenAbGroupElem}, AbsHyperComplexMorphism}
-  induced_cohomology_maps::Dict{Tuple{Int, Int, FinGenAbGroupElem, Int}, Map}
-  cohomology_models::Dict{FinGenAbGroupElem, AbsHyperComplex}
-  cohomology_inclusions::Dict{Tuple{FinGenAbGroupElem, Int}, AbsHyperComplexMorphism}
-  cohomology_projections::Dict{Tuple{FinGenAbGroupElem, Int}, AbsHyperComplexMorphism}
-  mult_map_cache::Dict{Tuple{Int, FinGenAbGroupElem, Int}, WeakKeyDict}
+  strands::Dict{Tuple{Int, FinGenAbGroupElem}, AbsHyperComplex} # strands of the truncated Cech complex
+  simplified_strands::Dict{Tuple{Int, FinGenAbGroupElem}, AbsHyperComplex} # the simplifications up to homotopy of the above strands 
+  simplified_strand_homotopies::Dict{Tuple{Int, FinGenAbGroupElem, Int}, MapFromFunc} # the homotopies of the original strands for the equivalence with their simplifications
+  simplified_strand_inclusions::Dict{Tuple{Int, FinGenAbGroupElem, Int}, OFPModuleHom} # inclusion of and projection to the 
+  simplified_strand_projections::Dict{Tuple{Int, FinGenAbGroupElem, Int}, OFPModuleHom} # simplified strands
+  strand_inclusions::Dict{Tuple{Int, Int, FinGenAbGroupElem}, AbsHyperComplexMorphism} # morphisms for going back and forth 
+  strand_projections::Dict{Tuple{Int, Int, FinGenAbGroupElem}, AbsHyperComplexMorphism} # in the direct limit for the Cech complex
+  induced_cohomology_maps::Dict{Tuple{Int, Int, FinGenAbGroupElem, Int}, Map} # maps in cohomology in the direct limit
+  cohomology_models::Dict{FinGenAbGroupElem, AbsHyperComplex} # selected simplified truncations depending only on the degree 
+  mult_map_cache::Dict{Tuple{Int, FinGenAbGroupElem, Int}, WeakKeyDict} # morphisms induced in cohomology by multiplication with homogeneous polynomials 
   exp_vec_cache::Dict{FinGenAbGroupElem, Int} # Caching the _minimal_exponent_vector s
-  fine_strands::Dict{Int, AbsHyperComplex}
-  fine_strand_map_ranks::Dict{Tuple{Int, Int}, Int}
-  fine_strand_morphisms::Dict{Tuple{Int, Int}, AbsHyperComplexMorphism}
-  simplified_fine_strands::Dict{Int, AbsHyperComplex}
-  support_sets::Dict{Int, Vector{Int}}
-  optimal_ks::Dict{Tuple{Int, FinGenAbGroupElem}, Int}
-  S1::AbsHyperComplex
-  cech_gens::Vector{<:MPolyRingElem}
-  fine_graded_ring::MPolyRing
-  sample_complex::AbsHyperComplex
+  fine_strands::Dict{Int, AbsHyperComplex} # Samples for the fine grading 
+  fine_strand_map_ranks::Dict{Tuple{Int, Int}, Int} # The ranks of the induced maps for support set computation
+  fine_strand_morphisms::Dict{Tuple{Int, Int}, AbsHyperComplexMorphism} # Induced maps in the fine graded complexes from multiplication with monomials 
+  simplified_fine_strands::Dict{Int, AbsHyperComplex} # Simplification of the fine strands up to homotopy
+  support_sets::Dict{Int, Vector{Int}} # Support sets in the sense of Eisenbud-Mustata-Stillman in binary encoding 
+  optimal_ks::Dict{Tuple{Int, FinGenAbGroupElem}, Int} # Cache for the bounds on individual cohomology groups
+  S1::AbsHyperComplex # The Cox ring as a free module of rank one over itself 
+  cech_gens::Vector{<:MPolyRingElem} # generators of the irrelevant ideal
+  fine_graded_ring::MPolyRing # The Cox ring, but endowed with its fine grading
+  sample_complex::AbsHyperComplex # The dual of a resolution of the `irrelevant_ideal` from which the fine graded parts are sampled
 
   function EMSToricCtx(X::NormalToricVariety)
     @req is_complete(X) "toric variety needs to be complete"
@@ -976,9 +971,6 @@ mutable struct EMSToricCtx
     return new(nothing, X, S, 
                Dict{FinGenAbGroupElem, Vector{Vector{Int}}}(), 
                Dict{FinGenAbGroupElem, Dict{Vector{Int}, Int}}(), 
-               Dict{Int, AbsHyperComplex}(),
-               Dict{Tuple{Int, Int}, AbsHyperComplexMorphism}(),
-               Dict{Tuple{Int, Int}, AbsHyperComplexMorphism}(),
                Dict{Tuple{Int, FinGenAbGroupElem}, AbsHyperComplex}(),
                Dict{Tuple{Int, FinGenAbGroupElem}, AbsHyperComplex}(),
                Dict{Tuple{Int, FinGenAbGroupElem, Int}, MapFromFunc}(),
@@ -988,8 +980,6 @@ mutable struct EMSToricCtx
                Dict{Tuple{Int, Int, FinGenAbGroupElem}, AbsHyperComplexMorphism}(), 
                Dict{Tuple{Int, Int, FinGenAbGroupElem, Int}, Map}(), 
                Dict{FinGenAbGroupElem, AbsHyperComplex}(),
-               Dict{Tuple{FinGenAbGroupElem, Int}, AbsHyperComplexMorphism}(),
-               Dict{Tuple{FinGenAbGroupElem, Int}, AbsHyperComplexMorphism}(),
                Dict{Tuple{Int, FinGenAbGroupElem, Int}, WeakKeyDict}(), 
                Dict{FinGenAbGroupElem, Int}(),
                Dict{Int, AbsHyperComplex}(), 
@@ -1549,6 +1539,7 @@ function getindex(ctx::EMSToricCtx, e::Int, alpha::FinGenAbGroupElem)
       # by the machinery for spectral sequences. The easiest way to do this 
       # is to just quickly compile such a complex manually. 
       zm = FreeMod(kk, 0)
+      set_attribute!(zm, :ranges=>UnitRange{Int}[]) # necessary for compatibility with the other direct sums
       zmm = hom(zm, zm, elem_type(zm)[])
       d = dim(toric_variety(ctx))
       res = SimpleComplexWrapper(ComplexOfMorphisms([zmm for _ in 1:d]; seed = -d))
