@@ -70,7 +70,7 @@ function run_exhaustive_tester()
       l = toric_line_bundle(v, my_deg)
       cc = all_cohomologies(l)
       lc = all_cohomologies_with_local_cohomology(l; ctx)
-      old_lc = all_cohomologies_with_local_cohomology(l; old_ctx)
+      old_lc = all_cohomologies_with_local_cohomology(l; ctx=old_ctx)
       @req cc == lc == old_lc "Found counterexample for min_k computation for variety at position $i and line bundle degree $my_deg"
     end
   end
