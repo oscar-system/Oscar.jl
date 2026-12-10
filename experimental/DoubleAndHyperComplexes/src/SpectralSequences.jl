@@ -865,12 +865,12 @@ function Base.show(io::IO, cssp::CSSPage)
 end
 
 function set_global_exponent_vector!(css::CohomologySpectralSequence, e::Vector{Int})
-  @assert css.pfctx isa ToricCtx "manual setting of exponent vectors is only supported in the toric setup"
+  @assert css.pfctx isa Union{ToricCtx, EMSToricCtx} "manual setting of exponent vectors is only supported in the toric setup"
   return set_global_exponent_vector!(css.pfctx, e)
 end
 
 function set_global_exponent_vector!(css::CohomologySpectralSequence, k::Int)
-  @assert css.pfctx isa ToricCtx "manual setting of exponent vectors is only supported in the toric setup"
+  @assert css.pfctx isa Union{ToricCtx, EMSToricCtx} "manual setting of exponent vectors is only supported in the toric setup"
   return set_global_exponent_vector!(css.pfctx, Int[k for _ in 1:length(cech_complex_generators(css.pfctx))])
 end
 

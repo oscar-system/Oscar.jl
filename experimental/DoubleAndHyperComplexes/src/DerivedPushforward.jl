@@ -962,7 +962,9 @@ mutable struct EMSToricCtx
   sample_complex::AbsHyperComplex
 
   function EMSToricCtx(X::NormalToricVariety)
-    @req is_projective(X) "Currently only implemented for projective toric varieties"
+    @req is_complete(X) "toric variety needs to be complete"
+    @req number_of_rays(X) <= 63 "only varieties with up to 63 rays are supported due to bit-encoding using Int64"
+    @req is_free(class_group(X)) "at this point only varieties with a free class group are supported"
 
     # Check for some further potential inconsistencies
     # Generators of the irrelevant ideal + consistency check
@@ -1189,7 +1191,7 @@ end
 
 function cohomology_model_inclusion(ctx::ToricCtxWithParams, d::FinGenAbGroupElem, i::Int)
   h = cohomology_model(ctx, d)
-  c = ctx[_minimal_exponent_vector(ctx.pure_ctx, d), d]
+  c = ctx[_minimal_exponent_vector(ctx, d), d]
   to_orig = cohomology_model_inclusion(ctx.pure_ctx, d, i)
   res, _, _ = change_base_ring(coefficient_map(ctx.transfer), to_orig; domain=h[i], codomain=c[i])
   return res
@@ -1198,7 +1200,7 @@ end
 function cohomology_model_projection(ctx::ToricCtxWithParams, d::FinGenAbGroupElem, i::Int)
   h = cohomology_model(ctx, d)
   c = ctx[_minimal_exponent_vector(ctx.pure_ctx, d), d]
-  from_orig = cohomology_model_projection(ctx.pure_ctx, d, i)
+  from_orig = cohomology_model_projection(ctx, d, i)
   res, _, _ = change_base_ring(coefficient_map(ctx.transfer), from_orig; domain=c[i], codomain=h[i])
   return res
 end
