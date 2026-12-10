@@ -1900,7 +1900,7 @@ function optimal_k(ctx::EMSToricCtx, i::Int, alpha::FinGenAbGroupElem)
     if is_standard_graded(S) # the variety is IP^{n-1}
       i < dim(X) && return 0
       # i == dim(X)
-      return max([0, Int(-alpha[1]) - dim(X)])
+      return max(0, Int(-alpha[1]) - dim(X))
     end
     
     # the general case 
