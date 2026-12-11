@@ -53,8 +53,8 @@ end
 ################################################################################
 # SimpleNumField
 
-@register_serialization_type Hecke.RelSimpleNumField uses_id
-@register_serialization_type AbsSimpleNumField uses_id [:cyclo]
+@register_serialization_type Hecke.RelSimpleNumField "NumberField" uses_id
+@register_serialization_type AbsSimpleNumField "NumberField" uses_id default [:cyclo]
 const SimNumFieldTypeUnion = Union{AbsSimpleNumField, Hecke.RelSimpleNumField}
 
 type_and_params(obj::T) where T <: SimpleNumField = TypeAndParams(T, parent(defining_polynomial(obj)))
@@ -93,8 +93,8 @@ end
 
 #elements
 @register_serialization_type fqPolyRepFieldElem
-@register_serialization_type AbsSimpleNumFieldElem
-@register_serialization_type Hecke.RelSimpleNumFieldElem
+@register_serialization_type AbsSimpleNumFieldElem "NumberFieldElement" default
+@register_serialization_type Hecke.RelSimpleNumFieldElem "NumberFieldElement"
 const SimNumFieldElemTypeUnion = Union{AbsSimpleNumFieldElem, fqPolyRepFieldElem, Hecke.RelSimpleNumFieldElem}
 
 function save_object(s::SerializerState, k::SimNumFieldElemTypeUnion)
@@ -227,7 +227,7 @@ end
 ################################################################################
 # FracField
 
-@register_serialization_type FracField uses_id
+@register_serialization_type FracField "FractionField" uses_id
 
 type_and_params(R::T) where T <: FracField = TypeAndParams(T, base_ring(R))
 
@@ -245,7 +245,7 @@ end
 
 # elements
 
-@register_serialization_type FracElem{<: FracUnionTypes} "FracElem"
+@register_serialization_type FracElem{<: FracUnionTypes} "FractionFieldElement"
 
 function save_object(s::SerializerState, f::FracElem)
   save_data_array(s) do
@@ -335,7 +335,8 @@ function save_object(s::SerializerState, RR::ArbField)
 end
 
 function load_object(s::DeserializerState, ::Type{ArbField})
-  prec = load_object(s, Int64, :precision)
+  # older files store the precision in a dict
+  prec = node_is_object(s) ? load_object(s, Int64, :precision) : load_object(s, Int64)
   return ArbField(prec)
 end
 

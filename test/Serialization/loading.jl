@@ -82,6 +82,36 @@ end
   Oscar.reset_global_serializer_state()
 end
 
+# types of unknown namespaces load as dicts, and instances of other systems are ignored
+@testset "foreign namespaces and instances" begin
+  header = """"_ns": {"mrdi": ["https://www.mardi4nfdi.de/mrdi", "1.0.0"], "Sage": ["https://www.sagemath.org", "10.5"]}"""
+  v = load(IOBuffer("""{$header,
+    "_type": {"name": "HomogeneousList", "params": {"name": "int", "_ns": "Sage"}}, "data": [1, 2]}"""))
+  @test v == [Dict{String, Any}("_type" => Dict{String, Any}("name" => "int", "_ns" => "Sage"), "data" => 1),
+              Dict{String, Any}("_type" => Dict{String, Any}("name" => "int", "_ns" => "Sage"), "data" => 2)]
+
+  d = load(IOBuffer("""{$header,
+    "_type": {"name": "Matrix", "_ns": "Sage", "params": "a1b2c3d4-0000-4000-8000-000000000002"}, "data": [["1"]],
+    "_refs": {"a1b2c3d4-0000-4000-8000-000000000002": {"_type": "Rationals"}}}"""))
+  @test d isa Dict{String, Any}
+  @test d["data"] == [["1"]]
+  @test haskey(d["_refs"], "a1b2c3d4-0000-4000-8000-000000000002")
+
+  a = load(IOBuffer("""{$header,
+    "_type": {"name": "FiniteFieldElement", "params": {"_type": {"name": "FiniteField", "_instance": {"Sage": "FiniteField_prime_modn"}}, "data": 7}},
+    "data": 3}"""))
+  @test a == GF(7)(3)
+  b = load(IOBuffer("""{$header,
+    "_type": {"name": "FiniteField", "_instance": {"Oscar": "fpField", "Sage": "FiniteField_prime_modn"}}, "data": 7}"""))
+  @test b isa fpField
+  c = load(IOBuffer("""{$header, "_type": {"name": "FiniteField", "_instance": "FldFin"}, "data": 7}"""))
+  @test c isa FqField
+
+  @test_logs (:warn, r"neither the Oscar nor the mrdi namespace") load(IOBuffer(
+    """{"_ns": {"Sage": ["https://www.sagemath.org", "10.5"]}, "_type": "int", "data": 5}"""))
+  Oscar.reset_global_serializer_state()
+end
+
 @testset "pretty printing" begin
   mktempdir() do path
     filename = joinpath(path, "pretty.mrdi")

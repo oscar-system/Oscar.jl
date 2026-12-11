@@ -436,7 +436,8 @@ Files ending in `.gz` are decompressed automatically via `GzipDecompressorStream
 The header `_ns` of a file lists the namespaces it uses. Besides `Oscar`,
 files written by OSCAR list the `mrdi` namespace, which consists of the types
 agreed upon between the systems implementing the mrdi format, such as
-`Integer`, `Rational`, `HomogeneousList`, `PolynomialRing` and `Polynomial`.
+`Integer`, `Rational`, `HomogeneousList`, `PolynomialRing`, `Polynomial`,
+`MatrixElement` and `NumberField`.
 The list of these types is kept in `src/Serialization/mrdi.jl`.
 
 The `mrdi` namespace is the default namespace of a file listing it, so types of
@@ -452,6 +453,28 @@ the namespace `Oscar`:
 
 Files that only list the `mrdi` namespace, as written by other systems, can be
 loaded as well. They are not upgraded, since they carry no OSCAR version.
+
+Types of a namespace other than `Oscar` and `mrdi`, such as
+`{"name": "int", "_ns": "Sage"}`, are loaded as a `Dict{String, Any}` holding
+the `_type` and the `data` of the object as given in the file, together with the
+entries of `_refs` they use. A file whose header lists neither `Oscar` nor
+`mrdi` is loaded as a `Dict{String, Any}` as a whole, with a warning.
+
+#### Instances
+
+Several types can be encoded with the same type name, for example the finite
+field types `FqField` and `fpField` both use `FiniteField`. Such a type is
+registered with `default` for one of them, and the others are written with an
+`_instance`. The instance is given per system, so that each system can store
+the representation it uses, and a system reading the file uses its own entry:
+
+```json
+"_type": {"name": "FiniteField", "_instance": {"Oscar": "fpField", "Sage": "FiniteField_prime_modn"}}
+```
+
+An instance of another system, or an unknown one, is ignored, and the
+`default` type is loaded instead. An `_instance` given as a string is the
+instance of the system that wrote the file.
 
 
 ### Upgrades

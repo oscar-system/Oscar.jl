@@ -48,8 +48,8 @@ type_and_params(x::T) where T <: SMatSpace = TypeAndParams(T, base_ring(x))
 
 ################################################################################
 #  Mod Rings
-@register_serialization_type Nemo.zzModRing
-@register_serialization_type Nemo.ZZModRing
+@register_serialization_type Nemo.zzModRing "IntegerResidueRing"
+@register_serialization_type Nemo.ZZModRing "IntegerResidueRing" default
 
 function save_object(s::SerializerState, R::T) where T <: ModRingUnion
   save_object(s, modulus(R))
@@ -66,8 +66,8 @@ function load_object(s::DeserializerState, ::Type{ZZModRing})
 end
 
 #elements
-@register_serialization_type zzModRingElem
-@register_serialization_type ZZModRingElem
+@register_serialization_type zzModRingElem "IntegerResidueRingElement"
+@register_serialization_type ZZModRingElem "IntegerResidueRingElement" default
 
 function save_object(s::SerializerState, x::ModRingElemUnion)
   save_data_basic(s, string(x))
@@ -231,7 +231,7 @@ end
 
 ################################################################################
 # Polynomial Ideals
-@register_serialization_type MPolyIdeal
+@register_serialization_type MPolyIdeal "PolynomialIdeal"
 @register_serialization_type LaurentMPolyIdeal
 @register_serialization_type MPolyLocalizedIdeal
 @register_serialization_type MPolyQuoLocalizedIdeal
@@ -296,8 +296,8 @@ end
 
 ################################################################################
 # Matrices
-@register_serialization_type MatSpace uses_id
-@register_serialization_type MatElem
+@register_serialization_type MatSpace "MatrixSpace" uses_id
+@register_serialization_type MatElem "MatrixElement"
 @register_serialization_type SMatSpace uses_id
 @register_serialization_type SMat
 
@@ -574,7 +574,7 @@ function load_object(s::DeserializerState,
 end
 
 ### Affine algebras
-@register_serialization_type MPolyQuoRing uses_id
+@register_serialization_type MPolyQuoRing "PolynomialQuotientRing" uses_id
 
 type_and_params(A::MPolyQuoRing) = TypeAndParams(MPolyQuoRing, base_ring(A))
 
@@ -587,12 +587,14 @@ end
 
 function load_object(s::DeserializerState, tp::TypeAndParams{<:MPolyQuoRing, <:MPolyRing})
   R = params(tp)
-  o = load_object(s, TypeAndParams(MonomialOrdering, R), :ordering)
   I = load_object(s, TypeAndParams(ideal_type(R), R), :modulus)
+  # the ordering is specific to OSCAR, other systems may leave it out
+  haskey(s, :ordering) || return MPolyQuoRing(R, I)
+  o = load_object(s, TypeAndParams(MonomialOrdering, R), :ordering)
   return MPolyQuoRing(R, I, o)
 end
 
-@register_serialization_type MPolyQuoRingElem
+@register_serialization_type MPolyQuoRingElem "PolynomialQuotientRingElement"
 
 function save_object(s::SerializerState, a::MPolyQuoRingElem)
   save_object(s, lift(a))
