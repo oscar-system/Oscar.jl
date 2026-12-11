@@ -7,19 +7,19 @@
 # sheafifies to the complex of coherent sheaves whose direct image we 
 # wish to compute. 
 #   In the case that the cohomologies of the twisting sheaves form no 
-# natural direct limit (i.e. unless the `NewToricCtx` is used), we need 
+# natural direct limit (i.e. unless the `EMSToricCtx` is used), we need 
 # to hold data for computing this direct limit artificially over the 
 # natural numbers. Hence the last two fields in the data structure. 
 ########################################################################
 mutable struct WeymanCtx
-  pfctx::Union{PushForwardCtx, ToricCtx, NewToricCtx, ToricCtxWithParams}
+  pfctx::Union{PushForwardCtx, ToricCtx, EMSToricCtx, ToricCtxWithParams}
   cplx::AbsHyperComplex
   macro_modules::Dict
   weyman_inclusions::Dict{Tuple{Int, Int, Int}, Dict}
   weyman_projections::Dict{Tuple{Int, Int, Int}, Dict}
 
   function WeymanCtx(
-      pfctx::Union{PushForwardCtx, ToricCtx, NewToricCtx, ToricCtxWithParams},
+      pfctx::Union{PushForwardCtx, ToricCtx, EMSToricCtx, ToricCtxWithParams},
       cplx::AbsHyperComplex
     )
     @assert dim(cplx) == 1 "complex must be one-dimensional"

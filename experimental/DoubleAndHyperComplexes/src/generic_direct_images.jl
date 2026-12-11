@@ -34,7 +34,7 @@ struct DirectImageChainFactory{ChainType} <: HyperComplexChainFactory{ChainType}
   K::AbsHyperComplex
   ranges::Dict{Int, Vector{Vector{UnitRange{Int64}}}}
 
-  function DirectImageChainFactory(pfctx::Union{ToricCtxWithParams, NewToricCtx, PushForwardCtx}, K::AbsHyperComplex)
+  function DirectImageChainFactory(pfctx::Union{ToricCtxWithParams, EMSToricCtx, PushForwardCtx}, K::AbsHyperComplex)
     T = elem_type(target_ring(pfctx))
     ranges = Dict{Int, Vector{Vector{UnitRange{Int64}}}}()
     wctx = WeymanCtx(pfctx, Oscar.ReflectedComplex(K))
@@ -45,10 +45,10 @@ end
 # Some additional getters to make unification easier. 
 relative_dimension(ctx::ToricCtxWithParams) = dim(toric_variety(ctx))
 relative_dimension(ctx::PushForwardCtx) = ngens(ctx.S) - rank(grading_group(ctx.S))
-relative_dimension(ctx::NewToricCtx) = dim(toric_variety(ctx))
+relative_dimension(ctx::EMSToricCtx) = dim(toric_variety(ctx))
 target_ring(ctx::ToricCtxWithParams) = ctx.R
 target_ring(ctx::PushForwardCtx) = coefficient_ring(ctx.S)
-target_ring(ctx::NewToricCtx) = coefficient_ring(cox_ring(toric_variety(ctx)))
+target_ring(ctx::EMSToricCtx) = coefficient_ring(cox_ring(toric_variety(ctx)))
 
 # The terms of the direct image complex are (higher) direct images of the 
 # twisting sheaves. More precisely, if the complex of graded modules for 
@@ -215,7 +215,7 @@ end
   internal_complex::HyperComplex{ChainType, MorphismType}
 
   function DirectImageComplex(
-      pfctx::Union{PushForwardCtx, NewToricCtx, ToricCtxWithParams}, 
+      pfctx::Union{PushForwardCtx, EMSToricCtx, ToricCtxWithParams}, 
       K::AbsHyperComplex
     )
     T = elem_type(target_ring(pfctx))
@@ -336,7 +336,7 @@ end
 # zero index. This is provided here. 
 _zero_denominator(ctx::PushForwardCtx) = Int[0 for _ in 1:ngens(graded_ring(ctx))]
 _zero_denominator(ctx::ToricCtx) = Int[0 for _ in 1:length(cech_complex_generators(ctx))]
-_zero_denominator(ctx::NewToricCtx) = Int[0 for _ in 1:ngens(graded_ring(ctx))]
+_zero_denominator(ctx::EMSToricCtx) = Int[0 for _ in 1:ngens(graded_ring(ctx))]
 _zero_denominator(ctx::ToricCtxWithParams) = _zero_denominator(ctx.pure_ctx)
 
 # Given a `MacroVec` `v`, its `MicroVec`s may have different denominators
@@ -883,7 +883,7 @@ end
 # on the twist, i.e. we need to choose the index in the direct limit
 # depending on the twist. Consequently, we need to project an element 
 # from the Cech double complex to the correct cohomology model. 
-#   When the `NewToricCtx` is used, this is easy, because the cohomology 
+#   When the `EMSToricCtx` is used, this is easy, because the cohomology 
 # models form a direct limit over the same index set. If not, then we 
 # need to use the artificially constructed direct limit over `ℕ` which 
 # is described in our paper. 
@@ -896,7 +896,7 @@ function project_to_weyman_complex!(vs::Vector{MacroVec}; check::Bool=false)
   wctx = weyman_ctx(first(vs))
   ctx = pushforward_ctx(wctx)
 
-  if ctx isa ToricCtxWithParams && ctx.pure_ctx isa NewToricCtx # In this case homotopies are compatible with direct limits
+  if ctx isa ToricCtxWithParams && ctx.pure_ctx isa EMSToricCtx # In this case homotopies are compatible with direct limits
     part = MacroVec[]
     for mv in vs
       p, q = index(mv)
