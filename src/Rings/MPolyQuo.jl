@@ -25,14 +25,18 @@ function _groebner_basis(r::MPolyQuoRing)
   # Note that this is the only way to create the Singular quotient ring:
   # 1. Translate the modulus to a Singular ideal
   # 2. Create the quotient ring (rQuotientRing) on the Singular side
-  # 3. Create a Singular.PolyRing (create_ring_from_singular_ring).
+  # 3. Wrap it while preserving the coefficient ring used by the translation.
   if isdefined(r, :SQRGB)
     return true
   end
   ordering = r.ordering
   groebner_basis(r.I, ordering=ordering)
   SG = singular_generators(r.I.gb[ordering], ordering)
-  r.SQR   = Singular.create_ring_from_singular_ring(Singular.libSingular.rQuotientRing(SG.ptr, base_ring(SG).ptr))
+  SR = base_ring(SG)
+  GC.@preserve SG SR begin
+    ptr = Singular.libSingular.rQuotientRing(SG.ptr, SR.ptr)
+    r.SQR = typeof(SR)(ptr, base_ring(SR), symbols(SR))
+  end
   r.SQRGB = Singular.Ideal(r.SQR, [r.SQR(0)])
   return true
 end
