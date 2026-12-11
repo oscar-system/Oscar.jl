@@ -65,6 +65,8 @@ function serialization_version_info(obj::AbstractDict{Symbol, Any})
   return version_number(version_info)
 end
 
+serialization_version_info(obj::JSON.LazyValue) = version_number(obj[:_ns][:Oscar][2][])
+
 function version_number(v_number::String)
   return VersionNumber(v_number)
 end
@@ -121,31 +123,53 @@ function encode_type(::Type{T}) where T
   )
 end
 
+function node_is_string(s::DeserializerState)::Bool
+  s.obj isa JSON.LazyValue || return false
+  return JSON.gettype(s.obj) == JSON.JSONTypes.STRING
+end
+
+function node_is_array(s::DeserializerState)::Bool
+  s.obj isa JSON.LazyValue || return false
+  return JSON.gettype(s.obj) == JSON.JSONTypes.ARRAY
+end
+
+function node_is_object(s::DeserializerState)::Bool
+  s.obj isa JSON.LazyValue || return false
+  return JSON.gettype(s.obj) == JSON.JSONTypes.OBJECT
+end
+
+# a string node holding a UUID refers to an entry of `_refs`
+function node_is_ref(s::DeserializerState)::Bool
+  return node_is_string(s) && !isnothing(tryparse(UUID, load_json(s, String)))
+end
+
 function decode_type(s::String)
   return get(reverse_type_map, s) do
     error("unsupported type '$s' for decoding")
   end
 end
 
-function decode_type(s::DeserializerState)
-  if s.obj isa String
-    uuid = tryparse(UUID, s.obj)
+function decode_type(s::DeserializerState)::Type
+  if node_is_string(s)
+    str = load_json(s, String)
+    uuid = tryparse(UUID, str)
     if !isnothing(uuid)
-      if isnothing(s.refs)
+      if isempty(s.refs)
         return typeof(global_serializer_state.id_to_obj[uuid])
       end
-      id = s.obj
-      s.obj = s.refs[Symbol(id)]
+      lazy_obj = s.obj
+      s.obj = s.refs[uuid]
       T = decode_type(s)
-      s.obj = id
-      return T
+      s.obj = lazy_obj
+      result = T
+    else
+      result = decode_type(str)
     end
-    obj = decode_type(s.obj)
-    obj isa AbstractDict && return obj["default"]
-    return obj
+    result isa AbstractDict && return result["default"]
+    return result
   end
 
-  if type_key in keys(s.obj)
+  if haskey(s, type_key)
     return load_node(s, type_key) do
       obj = decode_type(s)
       obj isa AbstractDict && return obj["default"]
@@ -153,11 +177,12 @@ function decode_type(s::DeserializerState)
     end
   end
 
-  if :name in keys(s.obj)
-    if :_instance in keys(s.obj)
-      return get(reverse_type_map[s.obj[:name]], s.obj[:_instance]) do
-        unsupported_instance = s.obj[:_instance]
-        error("unsupported instance '$unsupported_instance' for decoding")
+  if haskey(s, :name)
+    if haskey(s, :_instance)
+      name = load_object(s, String, :name)
+      instance = load_object(s, String, :_instance)
+      return get(reverse_type_map[name], instance) do
+        error("unsupported instance '$instance' for decoding")
       end
     else
       return load_node(s, :name) do
@@ -167,6 +192,7 @@ function decode_type(s::DeserializerState)
       end
     end
   end
+  error("cannot decode type from $(s.obj)")
 end
 
 ################################################################################
@@ -406,8 +432,8 @@ end
 function load_type_array_params(s::DeserializerState)
   load_array_node(s) do _
     T = decode_type(s)
-    if s.obj isa String
-      !isnothing(tryparse(UUID, s.obj)) && return load_ref(s)
+    if node_is_string(s)
+      node_is_ref(s) && return load_ref(s)
       return TypeAndParams(T, nothing)
     end
     haskey(s, type_key) && return load_typed_object(s)
@@ -416,20 +442,19 @@ function load_type_array_params(s::DeserializerState)
 end
 
 function load_type_and_params(s::DeserializerState, T::Type)
-  if s.obj isa String
-    val = s.obj
-    !isnothing(tryparse(UUID, val)) && return TypeAndParams(T, load_ref(s))
+  if node_is_string(s)
+    node_is_ref(s) && return TypeAndParams(T, load_ref(s))
     return TypeAndParams(T, nothing)
   end
   if haskey(s, :params)
     load_node(s, :params) do
-      if (s.obj isa JSON3.Array || s.obj isa Vector)
+      if node_is_array(s)
         p = load_type_array_params(s)
-      elseif s.obj isa String || haskey(s, :params)
+      elseif node_is_string(s) || haskey(s, :params)
         U = decode_type(s)
         if Base.issingletontype(U)
           p = U()
-        elseif s.obj isa String && !isnothing(tryparse(UUID, s.obj))
+        elseif node_is_ref(s)
           # a reference: the param is the referenced object itself
           p = load_ref(s)
         else
@@ -439,18 +464,17 @@ function load_type_and_params(s::DeserializerState, T::Type)
       # handle cases where type_and_params is a dict of params
       elseif !haskey(s, type_key)
         pairs_vec = Pair{Symbol, Any}[]
-        for k in keys(s.obj)
+        for k in propertynames(s.obj)
           v = load_node(s, k) do
-            if (s.obj isa JSON3.Array || s.obj isa Vector)
+            if node_is_array(s)
               return load_type_array_params(s)
             end
             if haskey(s, type_key)
               return load_typed_object(s)
             end
             U = decode_type(s)
-            if s.obj isa String
-              uuid_str = s.obj
-              !isnothing(tryparse(UUID, uuid_str)) && return load_ref(s)
+            if node_is_string(s)
+              node_is_ref(s) && return load_ref(s)
               return TypeAndParams(U, nothing)
             end
             return load_type_and_params(s, U)
@@ -486,7 +510,7 @@ function load_typed_object(s::DeserializerState; override_params::Any = nothing)
     tp = load_type_and_params(s, T, type_key)
     tp = TypeAndParams(type(tp), override_params)
   else
-    s.obj isa String && !isnothing(tryparse(UUID, s.obj)) && return load_ref(s)
+    node_is_ref(s) && return load_ref(s)
     tp = load_type_and_params(s, T, type_key)
   end
   Base.issingletontype(type(tp)) && return type(tp)()
@@ -584,7 +608,7 @@ function load_attrs(s::DeserializerState, obj::T) where T
   !with_attrs(s) && return
 
   haskey(s, :attrs) && load_node(s, :attrs) do
-    for attr in keys(s.obj)
+    for attr in propertynames(s.obj)
       set_attribute!(obj, attr, load_typed_object(s, attr))
     end
   end
@@ -903,30 +927,26 @@ end
 
 function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_attrs::Bool)
   s = deserializer_open(io, serializer, with_attrs)
-  if :id in keys(s.obj)
-    id = UUID(s.obj[:id])
+  if haskey(s, :id)
+    id = load_node(s, :id) do
+      load_json(s, UUID)
+    end
     if haskey(global_serializer_state.id_to_obj, id)
       return global_serializer_state.id_to_obj[id]
     end
   end
 
   # handle different namespaces
-  polymake_obj = load_node(s) do
-    @req :_ns in keys(s.obj) "Namespace is missing"
-    outer_obj = s.obj
-    load_node(s, :_ns) do
-      if :polymake in keys(s.obj)
-        return load_from_polymake(Dict(outer_obj))
-      end
-    end
+  @req haskey(s, :_ns) "Namespace is missing"
+  is_polymake = load_node(s, :_ns) do
+    haskey(s, :polymake)
   end
-  if !isnothing(polymake_obj)
-    return polymake_obj
-  end
+  is_polymake && return load_from_polymake(load_json(s, Dict{Symbol, Any}))
 
-  load_node(s, :_ns) do
-    @req :Oscar in keys(s.obj) "Not an Oscar object"
+  is_oscar = load_node(s, :_ns) do
+    haskey(s, :Oscar)
   end
+  @req is_oscar "Not an Oscar object"
 
   # deal with upgrades
   file_version = load_node(s) do
@@ -939,8 +959,7 @@ function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_att
   # by hash characters rather than by upgrade state, which can wrongly skip upgrades.
   if effective_upgrade_version(file_version) < version(last(upgrade_scripts))
     # we need a mutable dictionary
-    jsondict = copy(s.obj)
-    jsondict = upgrade(file_version, jsondict)
+    jsondict = upgrade(file_version, load_json(s, Dict{Symbol, Any}))
     jsondict_str = JSON.json(jsondict)
     s = deserializer_open(IOBuffer(jsondict_str),
                           serializer,
@@ -951,7 +970,7 @@ function _load_with_state(do_load, io::IO, serializer::OscarSerializer, with_att
     loaded = do_load(s)
     if haskey(s, :id)
       load_node(s, :id) do
-        id = UUID(s.obj)
+        id = load_json(s, UUID)
         global_serializer_state.obj_to_id[loaded] = id
         global_serializer_state.id_to_obj[id] = loaded
       end

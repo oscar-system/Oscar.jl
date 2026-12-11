@@ -274,7 +274,10 @@ end
 
 The callback passed to `load_array_node` receives only the index `i` of the
 current entry; the entry itself is available as `s.obj` (callbacks of
-`load_node` take no arguments). Entries that are `null` in the file are
+`load_node` take no arguments). `s.obj` is a `JSON.LazyValue`; use
+`load_json(s, T)` to parse it into a Julia value of type `T`, for example
+`load_json(s, String)`, and `node_is_string(s)` or `node_is_array(s)` to
+check what kind of JSON value it holds. Entries that are `null` in the file are
 returned as `nothing` without calling the callback. The result is a vector whose
 element type is the narrowest common type of the loaded entries; pass
 `entry_type=T` to get a `Vector{T}`.
