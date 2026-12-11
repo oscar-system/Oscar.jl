@@ -747,7 +747,7 @@ function MicroVec(mb::MacroMod, j::Int, c::FreeModElem; check::Bool=false)
   gc = graded_complex(mb)
   p, q = index(mb)
   alpha = -degrees_of_generators(gc[p])[j]
-  e = _minimal_exponent_vector(pushforward_ctx(mb), alpha)
+  e = __minimal_exponent_vector(pushforward_ctx(mb), alpha)
   return MicroVec(mb, j, e, c; check)
 end
 
@@ -755,7 +755,7 @@ function MicroVec(mb::MacroMod, j::Int; check::Bool=false)
   gc = graded_complex(mb)
   p, q = index(mb)
   alpha = -degrees_of_generators(gc[p])[j]
-  e = _minimal_exponent_vector(pushforward_ctx(mb), alpha)
+  e = __minimal_exponent_vector(pushforward_ctx(mb), alpha)
   return MicroVec(mb, j, e; check)
 end
 
@@ -763,7 +763,7 @@ function MicroVec(mb::MacroMod, j::Int, k::Int; check::Bool=false)
   gc = graded_complex(mb)
   p, q = index(mb)
   alpha = -degrees_of_generators(gc[p])[j]
-  e = _minimal_exponent_vector(pushforward_ctx(mb), alpha)
+  e = __minimal_exponent_vector(pushforward_ctx(mb), alpha)
   return MicroVec(mb, j, e, k; check)
 end
 
@@ -896,13 +896,13 @@ function project_to_weyman_complex!(vs::Vector{MacroVec}; check::Bool=false)
   wctx = weyman_ctx(first(vs))
   ctx = pushforward_ctx(wctx)
 
-  if ctx isa ToricCtxWithParams && ctx.pure_ctx isa EMSToricCtx # In this case homotopies are compatible with direct limits
+  if (ctx isa ToricCtxWithParams && ctx.pure_ctx isa EMSToricCtx) || (ctx isa EMSToricCtx) # In this case homotopies are compatible with direct limits
     part = MacroVec[]
     for mv in vs
       p, q = index(mv)
       res_mac_vec = MacroVec(get_macro_block!(wctx, p, q, :cohomology); check)
       for (alpha, w) in sort_by_degree(mv)
-        e0 = _minimal_exponent_vector(ctx, alpha)
+        e0 = __minimal_exponent_vector(ctx, alpha)
         for (j, v) in micro_vectors(w)
           e = direct_limit_index(v)
           lambda = induced_cohomology_map(ctx, e, e0, alpha, -q)
@@ -965,7 +965,7 @@ function _build_weyman_inclusions(wctx::WeymanCtx, p::Int, q::Int, j::Int, e::In
   mac_mod = get_macro_block!(wctx, p, q)
   mic_zero = MicroVec(mac_mod, j; check)
   alpha = degree(mic_zero; check=false)
-  d = _minimal_exponent_vector(pushforward_ctx(wctx), alpha)
+  d = __minimal_exponent_vector(pushforward_ctx(wctx), alpha)
   result = Vector{MacroVec}[]
 
   # If this is the minimal degree, just return the inclusion
@@ -1012,7 +1012,7 @@ function _build_weyman_projection(wctx::WeymanCtx, p::Int, q::Int, j::Int, e::In
   mac_mod = get_macro_block!(wctx, p, q, :cohomology)
   mic_zero = MicroVec(mac_mod, j; check)
   alpha = degree(mic_zero)
-  d = _minimal_exponent_vector(pushforward_ctx(wctx), alpha)
+  d = __minimal_exponent_vector(pushforward_ctx(wctx), alpha)
   # reconstruct the whole exponent vector (fragile!)
   ee = Int[e for _ in 1:length(d)]
   result = Vector{MacroVec}[]
@@ -1086,4 +1086,11 @@ function _build_weyman_projection(wctx::WeymanCtx, p::Int, q::Int, j::Int, e::In
   end
   return final
 end
+
+function __minimal_exponent_vector(ctx::EMSToricCtx, alpha::FinGenAbGroupElem) 
+  e = _minimal_exponent_vector(ctx, alpha)::Int
+  return [e for _ in 1:ngens(irrelevant_ideal(toric_variety(ctx)))]
+end
+
+__minimal_exponent_vector(ctx::Union{ToricCtxWithParams, ToricCtx}, alpha::FinGenAbGroupElem) = _minimal_exponent_vector(ctx, alpha)
 
