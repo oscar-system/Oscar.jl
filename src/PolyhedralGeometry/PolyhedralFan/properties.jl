@@ -930,3 +930,73 @@ function primitive_collections(PF::_FanLikeType)
   K = simplicial_complex(I)
   return minimal_nonfaces(K)
 end
+
+@doc raw"""
+    Base.in(tau::Cone{T}, Sigma::PolyhedralFan{T}) where {T<:scalar_types}
+
+Determine whether $\tau$ is a face of a maximal cone of $\Sigma$ using exact comparisons of rays and lineality.
+Both objects must have the same coefficient field and ambient dimension.
+
+With `Float64` coefficients, roundoff can make `tau in Sigma` return `false` even for a cone of the fan.
+Use an exact coefficient field such as `QQ` for a reliable membership test.
+
+# Examples
+```jldoctest
+julia> Sigma = polyhedral_fan(positive_hull([1 0; 0 1]));
+
+julia> first(maximal_cones(Sigma)) in Sigma
+true
+
+julia> positive_hull([1 1]) in Sigma
+false
+```
+"""
+function Base.in(tau::Cone{T}, Sigma::PolyhedralFan{T}) where {T<:scalar_types}
+  F = coefficient_field(tau)
+  @req F == coefficient_field(Sigma) "The cone and fan must have the same coefficient field"
+  @req ambient_dim(tau) == ambient_dim(Sigma) "The cone and fan must have the same ambient dimension"
+  lineality_dim(tau) == lineality_dim(Sigma) || return false
+  iszero(n_maximal_cones(Sigma)) && return false
+  tau_rays, tau_lineality = rays_modulo_lineality(tau)
+  sigma_rays, sigma_lineality = rays_modulo_lineality(Sigma)
+
+  # The lineality bases span the same space exactly when their reduced row echelon forms agree.
+  projection = nothing
+  if !isempty(tau_lineality)
+    L = matrix(F, tau_lineality)
+    M = matrix(F, sigma_lineality)
+    rref!(L) == rref!(M) && L == M || return false
+    projection = kernel(L; side=:right)
+  end
+  isempty(tau_rays) && return true  # The common lineality space is a face of every cone.
+
+  # Find the fan rays in tau and intersect the maximal cones that contain all of them.
+  SR = matrix(F, sigma_rays)
+  selected = findall(i -> SR[i, :] in tau, 1:nrows(SR))
+  length(selected) == length(tau_rays) || return false
+  incidences = maximal_cones(IncidenceMatrix, Sigma)
+  containers = [i for i in 1:nrows(incidences) if issubset(selected, row(incidences, i))]
+  isempty(containers) && return false
+
+  # A wider cone can contain the right number of fan rays in its interior.
+  # Compare the extreme rays modulo lineality, up to positive scaling.
+  TR = matrix(F, tau_rays)
+  if projection !== nothing
+    TR = TR * projection
+    SR = SR * projection
+  end
+  primitive(v) = 1//abs(v[findfirst(!iszero, v)]) * v
+  Base.issetequal(
+    [primitive(TR[i:i, :]) for i in 1:nrows(TR)],
+    [primitive(SR[i:i, :]) for i in selected],
+  ) || return false
+
+  # The intersection of the containing cones is a face. If extra rays remain,
+  # seek a supporting form that vanishes on tau and is negative on those rays.
+  common_rays = collect(reduce(intersect, (row(incidences, i) for i in containers)))
+  other = setdiff(common_rays, selected)
+  isempty(other) && return true
+  inequalities = (SR[other, :], fill(-1, length(other)))
+  equations = (TR, zeros(Int, nrows(TR)))
+  return is_feasible(polyhedron(F, inequalities, equations))
+end
