@@ -4,8 +4,7 @@ OSCAR uses polymake for polyhedral geometry and parts of combinatorics,
 via the Julia package
 [Polymake.jl](https://github.com/oscar-system/Polymake.jl).
 This page describes differences between polymake and OSCAR,
-and lists common polymake commands together with their OSCAR
-counterparts.
+and translates a polymake session into OSCAR.
 
 Not every polymake function has a counterpart in OSCAR.
 If you need one that does not, you can call it directly,
@@ -74,57 +73,44 @@ so that we can add a proper OSCAR interface for it.
   Use `point_matrix(vertices(P))` for the matrix of vertices,
   and `facets(IncidenceMatrix, P)` for `$p->VERTICES_IN_FACETS`.
 
-## Common polymake commands and their OSCAR counterparts
+## A polymake session in OSCAR
 
-### Polytopes
+The polymake session
+```
+polytope > $p = new Polytope(POINTS=>[[1,0,0],[1,1,0],[1,0,1],[1,1,1],[1,1/2,1/2]]);
+polytope > print $p->N_VERTICES;
+4
+polytope > print $p->VERTICES;
+1 0 0
+1 1 0
+1 0 1
+1 1 1
+polytope > print $p->F_VECTOR;
+4 4
+polytope > print $p->VOLUME;
+1
+```
+corresponds to
+```jldoctest
+julia> P = convex_hull([0 0; 1 0; 0 1; 1 1; 1//2 1//2]);
 
-| polymake | OSCAR |
-|:---------|:------|
-| `cube(3)`, `simplex(3)`, `cross(3)` | `cube(3)`, `simplex(3)`, `cross_polytope(3)` |
-| `cyclic(3, 6)`, `hypersimplex(2, 4)` | `cyclic_polytope(3, 6)`, `hypersimplex(2, 4)` |
-| `rand_sphere(3, 10)` | `rand_spherical_polytope(3, 10)` |
-| `johnson_solid(1)`, `dodecahedron()` | `johnson_solid(1)`, `dodecahedron()` |
-| `new Polytope(POINTS=>[[1,0,0],[1,1,0]])` | `convex_hull([0 0; 1 0])` |
-| `new Polytope(INEQUALITIES=>...)` | `polyhedron(A, b)` |
-| `$p->VERTICES`, `$p->FACETS` | `vertices(P)`, `facets(P)` |
-| `$p->N_VERTICES`, `$p->N_FACETS` | `n_vertices(P)`, `n_facets(P)` |
-| `$p->DIM`, `$p->AMBIENT_DIM` | `dim(P)`, `ambient_dim(P)` |
-| `$p->F_VECTOR`, `$p->VOLUME` | `f_vector(P)`, `volume(P)` |
-| `$p->SIMPLE`, `$p->SIMPLICIAL` | `is_simple(P)`, `is_simplicial(P)` |
-| `$p->BOUNDED`, `$p->FEASIBLE` | `is_bounded(P)`, `is_feasible(P)` |
-| `$p->LATTICE`, `$p->LATTICE_POINTS_GENERATORS` | `is_lattice_polytope(P)`, `lattice_points(P)` |
-| `$p->INTERIOR_LATTICE_POINTS` | `interior_lattice_points(P)` |
-| `$p->EHRHART_POLYNOMIAL`, `$p->H_STAR_VECTOR` | `ehrhart_polynomial(P)`, `h_star_polynomial(P)` |
-| `$p->VERTICES_IN_FACETS` | `facets(IncidenceMatrix, P)` |
-| `$p->AFFINE_HULL`, `$p->LINEALITY_SPACE` | `affine_hull(P)`, `lineality_space(P)` |
-| `$p->GRAPH` | `vertex_edge_graph(P)` |
-| `$p->HASSE_DIAGRAM` | `faces(P, k)` |
-| `combinatorial_symmetries($p)` | `combinatorial_symmetries(P)` |
-| `$p->TRIANGULATION` | `regular_triangulations(P)`, `all_triangulations(P)` |
-| `polarize($p)` | `polarize(P)` |
-| `minkowski_sum($p, $q)` | `minkowski_sum(P, Q)` or `P + Q` |
-| `product($p, $q)` | `product(P, Q)` or `P * Q` |
-| `intersection($p, $q)` | `intersect(P, Q)` |
-| `scale($p, 2)`, `translate($p, $v)` | `2 * P`, `P + v` |
+julia> n_vertices(P)
+4
 
-### Cones and fans
+julia> vertices(P)
+4-element SubObjectIterator{PointVector{QQFieldElem}}:
+ [0, 0]
+ [1, 0]
+ [0, 1]
+ [1, 1]
 
-| polymake | OSCAR |
-|:---------|:------|
-| `new Cone(INPUT_RAYS=>[[1,0],[1,1]])` | `positive_hull([1 0; 1 1])` |
-| `$c->RAYS`, `$c->FACETS`, `$c->DIM` | `rays(C)`, `facets(C)`, `dim(C)` |
-| `$c->HILBERT_BASIS_GENERATORS` | `hilbert_basis(C)` |
-| `normal_fan($p)` (application `fan`) | `normal_fan(P)` |
-| `new PolyhedralFan(INPUT_RAYS=>..., INPUT_CONES=>...)` | `polyhedral_fan(IncidenceMatrix(cones), rays)` |
-| `$f->RAYS`, `$f->MAXIMAL_CONES` | `rays(F)`, `maximal_cones(F)` |
-| `$f->N_RAYS`, `$f->N_MAXIMAL_CONES` | `n_rays(F)`, `n_maximal_cones(F)` |
-| `$f->COMPLETE` | `is_complete(F)` |
+julia> f_vector(P)
+2-element Vector{ZZRingElem}:
+ 4
+ 4
 
-### Combinatorics
-
-| polymake | OSCAR |
-|:---------|:------|
-| `uniform_matroid(2, 4)`, `fano_matroid()` (application `matroid`) | `uniform_matroid(2, 4)`, `fano_matroid()` |
-| `new Matroid(VECTORS=>...)` | `matroid_from_matrix_columns(M)` |
-| `new SimplicialComplex(FACETS=>[[0,1],[1,2]])` (application `topaz`) | `simplicial_complex([[1, 2], [2, 3]])` |
-| `graph_from_edges([[0,1],[1,2]])` (application `graph`) | `graph_from_edges([[1, 2], [2, 3]])` |
+julia> volume(P)
+1
+```
+Both drop the point ``(\frac{1}{2}, \frac{1}{2})``, which is not a vertex,
+and OSCAR omits the leading `1` of polymake's homogeneous coordinates.
