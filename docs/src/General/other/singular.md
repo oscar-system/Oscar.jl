@@ -90,10 +90,13 @@ so that we can add a proper OSCAR interface for it.
   see [Many constructors return more than one object](@ref).
 
 - **Standard bases are computed on demand.**
-  Many Singular functions, such as `dim`, `vdim`, `kbase`, and `reduce`,
-  must be applied to a standard basis, that is, to the result of `std`.
-  The corresponding OSCAR functions take the ideal itself;
-  a Gröbner basis is computed when needed and cached in the ideal.
+  A Singular `ideal` is a list of generators, and `std(I)` is another
+  such list, so many Singular functions, such as `dim`, `vdim`, `kbase`,
+  and `reduce`, must be applied to the result of `std`.
+  An OSCAR ideal is the ideal itself, its generators and Gröbner bases
+  are data attached to it, and the corresponding OSCAR functions take
+  the ideal; a Gröbner basis is computed when needed and cached in the
+  ideal.
   `groebner_basis(I)` returns the Gröbner basis explicitly.
 
 - **The monomial ordering for computing Gröbner bases
@@ -189,5 +192,5 @@ so that we can add a proper OSCAR interface for it.
 | `module M = [x, y], [y, x];` | `M, _ = sub(F, [F([x, y]), F([y, x])])` |
 | `std(M)`, `groebner(M)` | `standard_basis(M)`, `groebner_basis(M)` |
 | `syz(I)` | `syzygy_generators(gens(I))` |
-| `resolution F = sres(I, 0);` | `F = free_resolution(quo(R, I)[1])` |
-| `betti(F)` | `minimal_betti_table(F)` for `I` in a graded ring |
+| `resolution F = sres(I, 0);` | `F = free_resolution(quo(S, I)[1])` for `I` in a graded ring `S` |
+| `betti(F)` | `minimal_betti_table(F)` |
