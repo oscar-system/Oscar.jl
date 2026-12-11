@@ -125,6 +125,7 @@ function System(
     K = coefficient_ring(R)
     variables = Variable.(symbols(R))
     parameters = Variable.(symbols(K))
+    @req isdisjoint(variables, parameters) "Variables and parameters must have distinct names"
 
     expressions = map(gens(I)) do f
         return sum(_coefficient_expression(c) * prod(variables[i]^e for (i, e) in enumerate(a))

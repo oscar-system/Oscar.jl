@@ -27,6 +27,12 @@ using HomotopyContinuation
 
     result = HomotopyContinuation.solve(F; target_parameters=[1.25, 1.0], show_progress=false)
     @test HomotopyContinuation.solutions(result) ≈ [[4.0, 1.0]]
+
+    # Overlapping variables and parameters
+    K, (u, _) = rational_function_field(QQ, [:u, :v])
+    R, (x,) = polynomial_ring(K, [:u])
+    I = ideal([x - u])
+    @test_throws ArgumentError System(I; parameters=[HomotopyContinuation.Variable(:v)])
   end
 
   # here for future test
