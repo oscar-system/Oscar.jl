@@ -25,9 +25,17 @@ function (fac::DirectSumChainFactory)(self::AbsHyperComplex, i::Tuple)
   ind = findfirst(can_compute_index(a, i) for a in fac.summands)
   isnothing(ind) && error("can not compute this index")
   sample = fac.summands[ind][i]
-  res, _ = direct_sum([can_compute_index(s, i) ? s[i] : _zero_object(sample) for s in fac.summands])
+  res = _direct_sum_without_maps([can_compute_index(s, i) ? s[i] : _zero_object(sample) for s in fac.summands])
   return res
 end
+
+# It is important for performance to not compute the induced maps 
+# when the direct sum is computed. Since implementations might still 
+# differ depending on the input type, we provide the possibility to 
+# catch such cases and overwrite the following internal method:
+_direct_sum_without_maps(summands::Vector{T}) where T = error("this internal method needs to be overwritten for input of type $T; see source code for details")
+_direct_sum_without_maps(summands::Vector{<:OFPModule}) = direct_sum(summands; task=:none)
+
 
 function can_compute(fac::DirectSumChainFactory, self::AbsHyperComplex, i::Tuple)
   return any(can_compute_index(a, i) for a in fac.summands)
