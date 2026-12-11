@@ -340,7 +340,7 @@ julia> is_standard_graded(S)
 false
 ```
 """
-function is_standard_graded(R::MPolyDecRing)
+@attr Bool function is_standard_graded(R::MPolyDecRing)
   is_z_graded(R) || return false
   A = grading_group(R)
   W = R.d
@@ -1185,7 +1185,7 @@ function _degree_fast(a::MPolyDecRingElem)
   w = parent(a).d
   z = zero(grading_group(parent(a)))
   is_zero(f) && return z
-  for (c, e) in zip(coefficients(f), exponents(f))
+  for (c, e) in zip(AbstractAlgebra.coefficients(f), AbstractAlgebra.exponent_vectors(f))
     !iszero(c) && return sum(b*w[i] for (i, b) in enumerate(e); init=z)
   end
 end
