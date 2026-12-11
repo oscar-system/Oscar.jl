@@ -289,7 +289,7 @@ Sheaf of ideals
   on q-factorial normal toric variety
 with restrictions
    1: Ideal (x_5_1, x_4_1, x_1_1)
-   2: Ideal (1)
+   2: Ideal (x_5_2, x_4_2, 1)
    3: Ideal (x_5_3, x_4_3, x_1_3)
    4: Ideal (x_5_4, x_4_4, x_1_4)
    5: Ideal (1)
