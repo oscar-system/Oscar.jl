@@ -132,9 +132,9 @@ function _adjoint_matrix(D::AbstractAlgebra.Generic.MatSpaceElem)
 end
 
 @doc raw"""
-    canonical_bundle(X::AbsProjectiveVariety)
+    canonical_module(X::AbsProjectiveVariety)
 
-Given a smooth projective variety `X`, return a module whose sheafification is the canonical bundle of `X`.
+Given a smooth projective variety `X`, return the canonical module of the homogeneous coordinate ring of `X`.
 
 !!! note
     The function does not check smoothness. If you are uncertain, enter `is_smooth(X)` first.
@@ -194,7 +194,7 @@ julia> typeof(Omega)
 SubquoModule{MPolyDecRingElem{fpFieldElem, fpMPolyRingElem}}
 ```
 """
-function canonical_bundle(X::AbsProjectiveVariety)
+function canonical_module(X::AbsProjectiveVariety)
   Pn = ambient_coordinate_ring(X)
   A = homogeneous_coordinate_ring(X)
   n = ngens(Pn)-1
@@ -207,8 +207,10 @@ function canonical_bundle(X::AbsProjectiveVariety)
   D_simp = simplify(D)
   Z, inc = kernel(D_simp, 0)
   B, inc_B = boundary(D_simp, 0)
-  return prune_with_map(SubquoModule(D_simp[0], ambient_representatives_generators(Z), ambient_representatives_generators(B)))[1] 
+  return prune_with_map(SubquoModule(D_simp[0], ambient_representatives_generators(Z), ambient_representatives_generators(B)))[1]
 end
+
+canonical_bundle(X::AbsProjectiveVariety) = canonical_module(X)
 
 @doc raw"""
     adjunction_process(X::AbsProjectiveVariety, steps::Int=0)
@@ -237,7 +239,7 @@ which are obtained by blowing down the exceptional $(-1)$-lines on $X^{(i)}$.
     The function does not check whether `X` is smooth. If you are uncertain, enter `is_smooth(X)` first.
 
 !!! warning
-    At current state, the adjunction process is only implemented for rational and Enriques surfaces which are linearly normal in the given embedding. The function does not check whether `X` is rational or an Enriques surface. In fact, at current state, `OSCAR` does not offer direct checks for this. Note, however, that the adjunction process will give an answer to this question a posteriori in cases where it terminates with a surface which is known to be rational or an Enriques surface.
+    At current state, the adjunction process is only implemented for rational and Enriques surfaces. The function does not check whether `X` is rational or an Enriques surface. Note, however, that the adjunction process will give an answer to this question a posteriori in cases where it terminates with a surface which is known to be rational or an Enriques surface.
 
 # Examples
 ```jldoctest
