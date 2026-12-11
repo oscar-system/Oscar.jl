@@ -932,49 +932,6 @@ function project_to_weyman_complex!(vs::Vector{MacroVec}; check::Bool=false)
     end
   end
   return part
-
-  result = MacroVec[]
-  p0, q0 = index(first(vs))
-  wctx = weyman_ctx(first(vs))
-  gc = graded_complex(wctx)
-  for k in q0-1:-1:0
-    !can_compute_index(gc, p0+q0-k) && break
-    mb = get_macro_block!(wctx, p0+q0-k, k, :cohomology)
-    pushfirst!(vs, MacroVec(mb; check))
-  end
-
-  for (k, v) in enumerate(reverse(vs))
-    ctx = pushforward_ctx(v)
-    p, q = index(v)
-    res_mod = get_macro_block!(weyman_ctx(v), p, q, :cohomology)
-    res = MacroVec(res_mod)
-    for (alpha, w) in sort_by_degree(v)
-      d = _minimal_exponent_vector(ctx, alpha)
-      if d == e
-        add!(res, w)
-        continue
-      end
-      str_d = simplified_strand(ctx, d, alpha)
-      str_e = simplified_strand(ctx, e, alpha)
-      LH_inv = induced_cohomology_map(ctx, e, d, alpha, -q)
-      wd = MacroVec(macro_module(w))
-      wd.micro_vecs = [(j, MicroVec(macro_module(w), j, d, LH_inv(value(ww)))) for (j, ww) in micro_vectors(w)]
-      add!(res, wd)
-      Icd = apply_I(wd)
-      @assert all(d == _common_denominator(v) for v in filter(!is_zero, Icd))
-      LIcd = MacroVec[bring_to_common_denominator(w, e) for w in Icd]
-      @assert all(e == _common_denominator(v) for v in filter(!is_zero, LIcd))
-      PLIcd = apply_P(LIcd)
-      @assert all(e == _common_denominator(v) for v in filter(!is_zero, PLIcd))
-      head = PLIcd[end]
-      @assert w == head
-      tail = PLIcd[1:end-1]
-      is_zero(tail) && continue
-      vs[1:end-k] = addmul!(vs[1:end-k], tail, -1)
-    end
-    push!(result, res)
-  end
-  return reverse(result)
 end
 
 # When the cohomology models for the twisting sheaves form no natural 
