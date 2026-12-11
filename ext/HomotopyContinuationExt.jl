@@ -26,11 +26,8 @@ x*y^2 + x^2
 ```
 """
 function Expression(f::QQMPolyRingElem)
-# Get a list of HomotopyContinuation variables whose names are the
-  # same as the ones in the Oscar polynomial f.
-    v = Variable.(symbols(parent(f)))
-# Make the HomotopyContinuation expression
-    return sum(Rational(c) * prod(v[i]^e for (i,e) in enumerate(a)) for (c,a) in coefficients_and_exponents(f); init=Expression(0))
+    variables = Variable.(symbols(parent(f)))
+    return _expression(f, variables)
 end
 
 @doc raw"""
@@ -76,10 +73,16 @@ function System(I::MPolyIdeal{QQMPolyRingElem}; args...)
     return HomotopyContinuation.System(Expression.(gens(I)); variables=Variable.(symbols(R)), args...)
 end
 
-_coefficient_expression(c::QQMPolyRingElem) = Expression(c)
+_expression(c::QQFieldElem) = Rational(c)
+_expression(c::QQMPolyRingElem) = Expression(c)
 
-function _coefficient_expression(c::RationalFunctionFieldElem{QQFieldElem,QQMPolyRingElem})
+function _expression(c::RationalFunctionFieldElem{QQFieldElem,QQMPolyRingElem})
     return Expression(numerator(c)) / Expression(denominator(c))
+end
+
+function _expression(f::MPolyRingElem, variables)
+    return sum(_expression(c) * prod((variables[i]^e for (i, e) in enumerate(a)))
+               for (c, a) in coefficients_and_exponents(f); init=Expression(0))
 end
 
 @doc raw"""
@@ -127,10 +130,7 @@ function System(
     parameters = Variable.(symbols(K))
     @req isdisjoint(variables, parameters) "Variables and parameters must have distinct names"
 
-    expressions = map(gens(I)) do f
-        return sum(_coefficient_expression(c) * prod(variables[i]^e for (i, e) in enumerate(a))
-                   for (c, a) in coefficients_and_exponents(f); init=Expression(0))
-    end
+    expressions = [_expression(f, variables) for f in gens(I)]
     return HomotopyContinuation.System(expressions; variables, parameters, args...)
 end
 
