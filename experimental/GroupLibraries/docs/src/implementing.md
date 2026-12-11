@@ -13,11 +13,16 @@ The files in `experimental/GroupLibraries/src` serve as examples:
 | Function | Meaning |
 |:---|:---|
 | `_name(L)` | the name of the library as a `String`, for printing |
-| `_primary_key(L)` | the function whose value is the primary key, such as `order`, or a `Symbol` naming the key if there is no such function |
-| `_key_type(L)` | the type of the values of the primary key |
-| `_number(L, k)` | the number of groups with primary key `k` |
+| `_primary_key(L)` | the function whose value is the primary key, such as `order`, a `Symbol` naming the key if there is no such function, or `nothing` if there is no key |
 | `_filter_attrs(L)` | the filters the library evaluates, or `nothing` |
 | `L[k, i]` or `L[id]` | the group with identifier `(k, i)`, or `id` if the identifiers are not pairs |
+
+A library with a primary key also implements the following functions.
+
+| Function | Meaning |
+|:---|:---|
+| `_key_type(L)` | the type of the values of the primary key |
+| `_number(L, k)` | the number of groups with primary key `k` |
 | `identify(L, G)` | the identifier of the group `G` |
 | `has_groups(L, k)` | whether the groups with primary key `k` are available |
 | `has_number_of_groups(L, k)` | whether `_number(L, k)` is available |
@@ -47,7 +52,8 @@ which by default is `f === _primary_key(L)`.
 - `S.rest`, the filters the library evaluates, pairs `func => value` with
   `func` in `_filter_attrs(L)`,
 - `S.gaprest`, `S.rest` in the form GAP's selection functions take, such as
-  the arguments after the degree in `AllTransitiveGroups`.
+  the arguments after the degree in `AllTransitiveGroups`,
+- `S.options`, the options of `find` as a `NamedTuple`.
 
 The groups of `S` are evaluated one value `k` of the primary key at a time,
 by the following functions.
@@ -80,3 +86,23 @@ defaults accept positive integers.
 
 A leading argument `x` of `find` with `_key_values(L, x) !== nothing`
 abbreviates a filter on the primary key.
+
+## Libraries without a primary key
+
+A library whose `_primary_key(L)` is `nothing`, such as the library of
+character tables, evaluates a selection as a whole, by the following
+functions.
+With a primary key, they default to evaluating `S.keys` one at a time.
+
+| Function | Meaning |
+|:---|:---|
+| `_pairs(S)` | lazy iterator of the pairs `(id, object)` that satisfy `S.rest` |
+| `_ids(S)` | lazy iterator of their identifiers |
+| `_count(S)` | their number |
+| `_first(S)` | the first object, or `nothing` |
+| `_isempty(S)` | whether there is no object |
+
+Such a library also implements `find`.
+Its method creates the selection from
+`_split_filters(L, _filter_pairs(L, filters, kwargs))`, with no keys and
+with the options of `find` in `S.options`; see `character_tables.jl`.
