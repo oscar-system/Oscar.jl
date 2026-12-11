@@ -971,6 +971,7 @@ function Base.in(tau::Cone{T}, Sigma::PolyhedralFan{T}) where {T<:scalar_types}
   isempty(tau_rays) && return true  # The common lineality space is a face of every cone.
 
   # Find the fan rays in tau and intersect the maximal cones that contain all of them.
+  SR = matrix(F, sigma_rays)
   selected = findall(i -> SR[i, :] in tau, 1:nrows(SR))
   length(selected) == length(tau_rays) || return false
   incidences = maximal_cones(IncidenceMatrix, Sigma)
@@ -980,7 +981,6 @@ function Base.in(tau::Cone{T}, Sigma::PolyhedralFan{T}) where {T<:scalar_types}
   # A wider cone can contain the right number of fan rays in its interior.
   # Compare the extreme rays modulo lineality, up to positive scaling.
   TR = matrix(F, tau_rays)
-  SR = matrix(F, sigma_rays)
   if projection !== nothing
     TR = TR * projection
     SR = SR * projection
