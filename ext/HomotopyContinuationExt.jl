@@ -2,6 +2,7 @@ module HomotopyContinuationExt
 
 using Oscar
 
+import AbstractAlgebra.Generic: RationalFunctionFieldElem
 import HomotopyContinuation: HomotopyContinuation, Variable, Expression, System, witness_set
 
 @doc raw"""
@@ -25,11 +26,8 @@ x*y^2 + x^2
 ```
 """
 function Expression(f::QQMPolyRingElem)
-  # Get a list of HomotopyContinuation variables whose names are the
-  # same as the ones in the Oscar polynomial f.
-  v = Variable.(symbols(parent(f)))
-  # Make the HomotopyContinuation expression
-  return sum(Rational(c) * prod(v[i]^e for (i,e) in enumerate(a)) for (c,a) in coefficients_and_exponents(f); init=Expression(0))
+  variables = Variable.(symbols(parent(f)))
+  return _expression(f, variables)
 end
 
 @doc raw"""
@@ -75,10 +73,71 @@ function System(I::MPolyIdeal{QQMPolyRingElem}; args...)
   return HomotopyContinuation.System(Expression.(gens(I)); variables=Variable.(symbols(R)), args...)
 end
 
+_expression(c::QQFieldElem) = Rational(c)
+_expression(c::QQMPolyRingElem) = Expression(c)
+
+function _expression(c::RationalFunctionFieldElem{QQFieldElem, QQMPolyRingElem})
+  return Expression(numerator(c)) / Expression(denominator(c))
+end
+
+function _expression(f::MPolyRingElem, variables)
+  return sum(_expression(c) * prod((variables[i]^e for (i, e) in enumerate(a)))
+             for (c, a) in coefficients_and_exponents(f); init=Expression(0))
+end
+
+@doc raw"""
+    System(I::MPolyIdeal; args...)
+
+Convert the generators of an ideal `I` over a polynomial ring or rational function field
+to a `HomotopyContinuation.System` with parameters. The variables of the base ring become variables
+and the generators of its coefficient ring become parameters.
+
+The resulting system can be solved for specific numerical parameter values by passing them to
+`HomotopyContinuation.solve` with `target_parameters`.
+
+# Examples
+```julia-repl
+julia> using Oscar, HomotopyContinuation
+
+julia> K, (u, v) = rational_function_field(QQ, [:u, :v]);
+
+julia> R, (x, y) = polynomial_ring(K, [:x, :y]);
+
+julia> I = ideal([x - 1//(u - v), y - v]);
+
+julia> F = System(I)
+System of length 2
+ 2 variables: x, y
+ 2 parameters: u, v
+
+ x - (u - v)^(-1)
+ -v + y
+
+julia> result = HomotopyContinuation.solve(F; target_parameters=[1.25, 1.0], show_progress=false);
+
+julia> HomotopyContinuation.real_solutions(result)
+1-element Vector{Vector{Float64}}:
+ [4.0, 1.0]
+```
+"""
+function System(
+  I::MPolyIdeal{<:MPolyRingElem{<:Union{QQMPolyRingElem, RationalFunctionFieldElem{QQFieldElem, QQMPolyRingElem}}}};
+  args...,
+)
+  R = base_ring(I)
+  K = coefficient_ring(R)
+  variables = Variable.(symbols(R))
+  parameters = Variable.(symbols(K))
+  @req isdisjoint(variables, parameters) "Variables and parameters must have distinct names"
+
+  expressions = [_expression(f, variables) for f in gens(I)]
+  return HomotopyContinuation.System(expressions; variables, parameters, args...)
+end
+
 function Oscar.solve_numerical(I::Vector{QQMPolyRingElem}; show_progress=false, threading=false, args...)
   return HomotopyContinuation.solve(System(I); show_progress=show_progress, threading=threading, args...)
 end
-                                    
+
 function Oscar.solve_numerical(I::MPolyIdeal{QQMPolyRingElem}; args...)
   return Oscar.solve_numerical(gens(I); args...)
 end
