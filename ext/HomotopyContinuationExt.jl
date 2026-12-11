@@ -26,8 +26,8 @@ x*y^2 + x^2
 ```
 """
 function Expression(f::QQMPolyRingElem)
-    variables = Variable.(symbols(parent(f)))
-    return _expression(f, variables)
+  variables = Variable.(symbols(parent(f)))
+  return _expression(f, variables)
 end
 
 @doc raw"""
@@ -63,36 +63,36 @@ System of length 2
 ```
 """
 function System(F::Vector{QQMPolyRingElem}; args...)
-    R = parent(first(F))
-    @req all(f -> parent(f) === R, F) "All polynomials must have the same parent"
-    return HomotopyContinuation.System(Expression.(F); variables=Variable.(symbols(R)), args...)
+  R = parent(first(F))
+  @req all(f -> parent(f) === R, F) "All polynomials must have the same parent"
+  return HomotopyContinuation.System(Expression.(F); variables=Variable.(symbols(R)), args...)
 end
 
 function System(I::MPolyIdeal{QQMPolyRingElem}; args...)
-    R = base_ring(I)
-    return HomotopyContinuation.System(Expression.(gens(I)); variables=Variable.(symbols(R)), args...)
+  R = base_ring(I)
+  return HomotopyContinuation.System(Expression.(gens(I)); variables=Variable.(symbols(R)), args...)
 end
 
 _expression(c::QQFieldElem) = Rational(c)
 _expression(c::QQMPolyRingElem) = Expression(c)
 
-function _expression(c::RationalFunctionFieldElem{QQFieldElem,QQMPolyRingElem})
-    return Expression(numerator(c)) / Expression(denominator(c))
+function _expression(c::RationalFunctionFieldElem{QQFieldElem, QQMPolyRingElem})
+  return Expression(numerator(c)) / Expression(denominator(c))
 end
 
 function _expression(f::MPolyRingElem, variables)
-    return sum(_expression(c) * prod((variables[i]^e for (i, e) in enumerate(a)))
-               for (c, a) in coefficients_and_exponents(f); init=Expression(0))
+  return sum(_expression(c) * prod((variables[i]^e for (i, e) in enumerate(a)))
+             for (c, a) in coefficients_and_exponents(f); init=Expression(0))
 end
 
 @doc raw"""
     System(I::MPolyIdeal; args...)
 
-Convert the generators of an ideal `I` over a polynomial ring or rational function field 
-to a `HomotopyContinuation.System` with parameters. The variables of the base ring become variables 
+Convert the generators of an ideal `I` over a polynomial ring or rational function field
+to a `HomotopyContinuation.System` with parameters. The variables of the base ring become variables
 and the generators of its coefficient ring become parameters.
 
-The resulting system can be solved for specific numerical parameter values by passing them to 
+The resulting system can be solved for specific numerical parameter values by passing them to
 `HomotopyContinuation.solve` with `target_parameters`.
 
 # Examples
@@ -121,25 +121,25 @@ julia> HomotopyContinuation.real_solutions(result)
 ```
 """
 function System(
-    I::MPolyIdeal{<:MPolyRingElem{<:Union{QQMPolyRingElem,RationalFunctionFieldElem{QQFieldElem,QQMPolyRingElem}}}};
-    args...,
+  I::MPolyIdeal{<:MPolyRingElem{<:Union{QQMPolyRingElem, RationalFunctionFieldElem{QQFieldElem, QQMPolyRingElem}}}};
+  args...,
 )
-    R = base_ring(I)
-    K = coefficient_ring(R)
-    variables = Variable.(symbols(R))
-    parameters = Variable.(symbols(K))
-    @req isdisjoint(variables, parameters) "Variables and parameters must have distinct names"
+  R = base_ring(I)
+  K = coefficient_ring(R)
+  variables = Variable.(symbols(R))
+  parameters = Variable.(symbols(K))
+  @req isdisjoint(variables, parameters) "Variables and parameters must have distinct names"
 
-    expressions = [_expression(f, variables) for f in gens(I)]
-    return HomotopyContinuation.System(expressions; variables, parameters, args...)
+  expressions = [_expression(f, variables) for f in gens(I)]
+  return HomotopyContinuation.System(expressions; variables, parameters, args...)
 end
 
 function Oscar.solve_numerical(I::Vector{QQMPolyRingElem}; show_progress=false, threading=false, args...)
-    return HomotopyContinuation.solve(System(I); show_progress=show_progress, threading=threading, args...)
+  return HomotopyContinuation.solve(System(I); show_progress=show_progress, threading=threading, args...)
 end
 
 function Oscar.solve_numerical(I::MPolyIdeal{QQMPolyRingElem}; args...)
-    return Oscar.solve_numerical(gens(I); args...)
+  return Oscar.solve_numerical(gens(I); args...)
 end
 
 """
