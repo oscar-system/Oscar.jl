@@ -743,7 +743,7 @@ julia> F = cotangent_sheaf(X)
 Coherent sheaf of modules
   on scheme over QQ covered with 3 patches
     1: [x_1_1, x_2_1]   scheme(x_1_1^3 - x_2_1)
-    2: [x_1_2, x_2_2]   scheme(x_1_2^2*x_2_2 - 1)
+    2: [x_1_2, x_2_2]   scheme(-x_1_2^2*x_2_2 + 1)
     3: [x_1_3, x_2_3]   scheme(x_1_3^3 - x_2_3^2)
 with restrictions
   1: subquotient of submodule with 2 generators
@@ -755,7 +755,7 @@ with restrictions
     1: dx_1_2
     2: dx_2_2
   by submodule with 1 generator
-    1: 2*x_1_2*x_2_2*dx_1_2 + x_1_2^2*dx_2_2
+    1: -2*x_1_2*x_2_2*dx_1_2 - x_1_2^2*dx_2_2
   3: subquotient of submodule with 2 generators
     1: dx_1_3
     2: dx_2_3
@@ -779,11 +779,11 @@ with restrictions
     1: dx_1_2
     2: dx_2_2
   by submodule with 5 generators
-    1: (x_1_2^2*x_2_2 - 1)*dx_1_2
-    2: (x_1_2^2*x_2_2 - 1)*dx_2_2
-    3: 2*x_1_2*x_2_2*dx_1_2 + x_1_2^2*dx_2_2
-    4: (x_1_2^2*x_2_2 - 1)*dx_1_2
-    5: (x_1_2^2*x_2_2 - 1)*dx_2_2
+    1: (-x_1_2^2*x_2_2 + 1)*dx_1_2
+    2: (-x_1_2^2*x_2_2 + 1)*dx_2_2
+    3: -2*x_1_2*x_2_2*dx_1_2 - x_1_2^2*dx_2_2
+    4: (-x_1_2^2*x_2_2 + 1)*dx_1_2
+    5: (-x_1_2^2*x_2_2 + 1)*dx_2_2
   3: subquotient of submodule with 2 generators
     1: dx_1_3
     2: dx_2_3
@@ -928,7 +928,7 @@ julia> inc_F = Oscar.PullbackSheaf(inc_X, F)
 Coherent sheaf of modules
   on scheme over QQ covered with 3 patches
     1: [x_1_1, x_2_1]   scheme(x_1_1^3 - x_2_1)
-    2: [x_1_2, x_2_2]   scheme(x_1_2^2*x_2_2 - 1)
+    2: [x_1_2, x_2_2]   scheme(-x_1_2^2*x_2_2 + 1)
     3: [x_1_3, x_2_3]   scheme(x_1_3^3 - x_2_3^2)
 with restrictions
   1: submodule with 2 generators
