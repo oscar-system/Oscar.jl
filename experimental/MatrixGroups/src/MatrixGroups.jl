@@ -24,6 +24,11 @@ GAP: <matrix object of dimensions 2x2 over Integer ring>
 """
 _wrap_for_gap(m::MatElem) = GAP.Globals.MakeJuliaMatrixRep(m)
 
+# GAP wraps each Julia object anew, but `Group` needs identical base domains
+# (gap-system/gap#6667); keep the first GAP list `[R]` as an attribute of the ring.
+_canonical_base_domain(R, box::GapObj) =
+  Oscar.AbstractAlgebra.is_attribute_storing(R) ?
+    Oscar.AbstractAlgebra.get_attribute!(() -> box, R, :gap_base_domain_box) : box
 
 ################################################################################
 """
