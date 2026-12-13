@@ -123,6 +123,20 @@ function __init__()
     GAP.Packages.load(pkg) || error("cannot load the GAP package $pkg")
   end
 
+  # LOCAL: let perfgrp find the grp/perf27.grp and grp/perf33.grp stubs (gap-packages/perfgrp#7)
+  GAP.Globals.PERFGRP_PROVIDED_BY_GAP || GAP.evalstr("""
+    MakeReadWriteGlobal("PerfGrpDataFile");
+    UnbindGlobal("PerfGrpDataFile");
+    BindGlobal("PerfGrpDataFile", function(name)
+      local file;
+      file := Filename(DirectoriesPackageLibrary("perfgrp", "data"), name);
+      if file = fail then
+        file := Filename(DirectoriesLibrary("grp"), name);
+      fi;
+      return file;
+    end);
+  """)
+
   # Switch off GAP's info messages,
   # also those that are triggered from GAP packages.
   __GAP_info_messages_off()
