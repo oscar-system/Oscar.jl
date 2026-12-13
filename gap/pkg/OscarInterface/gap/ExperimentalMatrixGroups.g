@@ -23,6 +23,7 @@ InstallOtherMethod( NumberRows, [IsJuliaMatrixRep], m -> Julia.nrows(m!.m));
 InstallOtherMethod( NumberColumns, [IsJuliaMatrixRep], m -> Julia.ncols(m!.m));
 
 InstallOtherMethod( BaseDomain, [IsJuliaMatrixRep], m -> Julia.base_ring(m!.m));
+InstallOtherMethod( ConstructingFilter, [IsJuliaMatrixRep], m -> IsJuliaMatrixRep);
 
 InstallOtherMethod( \[\,\],
     [ IsJuliaMatrixRep, IsPosInt and IsSmallIntRep,
