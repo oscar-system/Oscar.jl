@@ -38,22 +38,22 @@ end
   max_cones = [[0, 1, 3, 4], [0, 1, 3, 6], [0, 1, 4, 6], [0, 3, 4, 5], [0, 3, 5, 6], [0, 4, 5, 6], [1, 2, 3, 5], [1, 2, 3, 6], [1, 2, 4, 5], [1, 2, 4, 6], [1, 3, 4, 5], [2, 3, 5, 6], [2, 4, 5, 6]]
   # numeration was ported from M2, hence we need an offset
   max_cones2 = [a.+=1 for a in max_cones]
-  inc_mat = incidence_matrix(max_cones2)
-  X = normal_toric_variety(inc_mat, all_rays; non_redundant=true)
+  X = normal_toric_variety(max_cones2, all_rays; non_redundant=true)
 
   # Create four polynomials cutting out a bunch of points as a plausibility check.
   S = cox_ring(X)
   G = grading_group(S)
-  f1 = sum(rand(1:10)*prod(x^e for (x, e) in zip(gens(S), m);) for m in Oscar.all_exponents(S, 2*G[2]))
-  f2 = sum(rand(1:10)*prod(x^e for (x, e) in zip(gens(S), m);) for m in Oscar.all_exponents(S, 2*degree(S[5])))
-  f3 = sum(rand(1:10)*prod(x^e for (x, e) in zip(gens(S), m);) for m in Oscar.all_exponents(S, degree(S[1])))
-  f4 = sum(rand(1:10)*prod(x^e for (x, e) in zip(gens(S), m);) for m in Oscar.all_exponents(S, 2*degree(S[4])))
 
-  # Create the associated Koszul complex
-  K = Oscar.HomogKoszulComplex(S, [f1, f2, f3, f4])
+  for ctx in [Oscar.EMSToricCtx(X), Oscar.ToricCtxWithParams(Oscar.EMSToricCtx(X), hom(S, S, identity_map(QQ), gens(S)))]
+  
+    f1 = sum(rand(1:10)*prod(x^e for (x, e) in zip(gens(S), m);) for m in Oscar.all_exponents(S, 2*G[2]))
+    f2 = sum(rand(1:10)*prod(x^e for (x, e) in zip(gens(S), m);) for m in Oscar.all_exponents(S, 2*degree(S[5])))
+    f3 = sum(rand(1:10)*prod(x^e for (x, e) in zip(gens(S), m);) for m in Oscar.all_exponents(S, degree(S[1])))
+    f4 = sum(rand(1:10)*prod(x^e for (x, e) in zip(gens(S), m);) for m in Oscar.all_exponents(S, 2*degree(S[4])))
 
-  # the following three lines will not work in the main Oscar branch, yet! 
-  for ctx in [Oscar.EMSToricCtx(X)] #, Oscar.ToricCtxWithParams(Oscar.ToricCtx(X), hom(S, S, identity_map(QQ), gens(S)))]
+    # Create the associated Koszul complex
+    K = Oscar.HomogKoszulComplex(S, [f1, f2, f3, f4])
+
     dir_im = Oscar.DirectImageComplex(ctx, K);
     # prune the direct image complex
     dir_simp = simplify(dir_im);
