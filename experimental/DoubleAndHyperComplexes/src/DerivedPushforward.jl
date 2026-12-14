@@ -1251,8 +1251,8 @@ end
 
 # outer constructors for caching objects associated to 
 # normal toric varieties
-@attr ToricCtx function local_cohomology_context_object(X::NormalToricVariety; algorithm::Symbol=:ext)
-  return ToricCtx(X; algorithm)
+@attr EMSToricCtx function local_cohomology_context_object(X::NormalToricVariety)
+  return EMSToricCtx(X)
 end
 
 # Additional functionality for `PushForwardCtx` so that it can also be used 
