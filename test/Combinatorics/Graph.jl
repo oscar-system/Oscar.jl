@@ -56,6 +56,8 @@
         @test indegree(g) == [0, 2, 1, 0]
         @test outdegree(g) == [2, 0, 1, 0]
         @test degree(g, 1) == 2
+        @test degree(g, 2) == 0
+        @test degree(g, 3) == 1
         @test indegree(g, 2) == 2
         @test outdegree(g, 1) == 2
 
