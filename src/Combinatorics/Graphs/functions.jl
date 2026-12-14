@@ -786,8 +786,10 @@ julia> degree(g, 1)
 5
 ```
 """
-degree(g::Graph{Undirected}, v::Int64) = Int(Polymake._degree(pm_object(g), v - 1))
-degree(g::Graph{Directed}, v::Int64) = Int(Polymake._outdegree(pm_object(g), v - 1))
+degree(g::Graph, v::Int64) = _graph_degree(g, v)
+
+_graph_degree(g::Graph{Undirected}, v::Int64) = Int(Polymake._degree(pm_object(g), v - 1))
+_graph_degree(g::Graph{Directed}, v::Int64) = Int(Polymake._outdegree(pm_object(g), v - 1))
 
 @doc raw"""
     indegree(g::Graph{Directed} [, v::Int64])
