@@ -15,7 +15,9 @@ function has_index(HC::HyperComplex, i::Tuple)
 end
 
 function can_compute_index(HC::HyperComplex, i::Tuple)
-  return can_compute(HC.chain_factory, HC, i)
+  return get!(HC.can_compute_index_cache, i) do
+    can_compute(HC.chain_factory, HC, i)
+  end
 end
 
 ### accessing the maps
@@ -38,7 +40,9 @@ function has_map(HC::HyperComplex, p::Int, i::Tuple)
 end
 
 function can_compute_map(HC::HyperComplex, p::Int, i::Tuple)
-  return can_compute(HC.map_factory, HC, p, i)
+  return get!(HC.can_compute_map_cache, (i, p)) do
+    can_compute(HC.map_factory, HC, p, i)
+  end
 end
 
 ### properties
