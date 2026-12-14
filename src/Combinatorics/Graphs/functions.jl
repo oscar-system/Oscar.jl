@@ -844,10 +844,10 @@ julia> outdegree(g)
 """
 outdegree(g::Graph{Directed}, v::Int64) = length(outneighbors(g, v))
 
-degree(g::Graph{Undirected}) = collect(pm_object(g).NODE_DEGREES)
-degree(g::Graph{Directed}) = collect(pm_object(g).NODE_OUT_DEGREES)
-indegree(g::Graph{Directed}) = collect(pm_object(g).NODE_IN_DEGREES)
-outdegree(g::Graph{Directed}) = collect(pm_object(g).NODE_OUT_DEGREES)
+degree(g::Graph{Undirected}) = collect(Polymake.graph.Graph{Undirected}(ADJACENCY=pm_object(g)).NODE_DEGREES)
+degree(g::Graph{Directed}) = collect(Polymake.graph.Graph{Directed}(ADJACENCY=pm_object(g)).NODE_OUT_DEGREES)
+indegree(g::Graph{Directed}) = collect(Polymake.graph.Graph{Directed}(ADJACENCY=pm_object(g)).NODE_IN_DEGREES)
+outdegree(g::Graph{Directed}) = collect(Polymake.graph.Graph{Directed}(ADJACENCY=pm_object(g)).NODE_OUT_DEGREES)
 
 
 @doc raw"""
