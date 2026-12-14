@@ -844,9 +844,10 @@ julia> outdegree(g)
 """
 outdegree(g::Graph{Directed}, v::Int64) = length(outneighbors(g, v))
 
-degree(g::Graph) = [ length(neighbors(g, v)) for v in 1:n_vertices(g) ]
-indegree(g::Graph{Directed}) = [ length(inneighbors(g, v)) for v in 1:n_vertices(g) ]
-outdegree(g::Graph{Directed}) = [ length(outneighbors(g, v)) for v in 1:n_vertices(g) ]
+degree(g::Graph{Undirected}) = collect(pm_object(g).NODE_DEGREES)
+degree(g::Graph{Directed}) = collect(pm_object(g).NODE_OUT_DEGREES)
+indegree(g::Graph{Directed}) = collect(pm_object(g).NODE_IN_DEGREES)
+outdegree(g::Graph{Directed}) = collect(pm_object(g).NODE_OUT_DEGREES)
 
 
 @doc raw"""
