@@ -39,7 +39,7 @@ end
 
 function _arithmetic_genus(I::MPolyIdeal)
    S = base_ring(I)
-    #req is_standard_graded(S) "The base ring must be standard graded."
+   #req is_standard_graded(S) "The base ring must be standard graded."
    A, _ = quo(S, I)
    H = hilbert_polynomial(A)
    return (-1)^(krull_dim(A)-1)*(ZZ(coeff(H, 0)) - 1)
@@ -48,8 +48,7 @@ end
 @doc raw"""
     sectional_genus(X::AbsProjectiveVariety)
 
-Given a subvariety `X` of some $\mathbb P^n$, return the arithmetic genus of the intersection of `X`
-with a general linear subspace of $\mathbb P^n$ of dimension $c+1$.
+Given a subvariety `X` of some $\mathbb P^n$, return the arithmetic genus of the intersection of `X` with a general linear subspace of $\mathbb P^n$ of dimension $c+1$.
 
 # Examples
 ```jldoctest
@@ -72,18 +71,12 @@ julia> sectional_genus(X)
 ```
 """
 function sectional_genus(X::AbsProjectiveVariety)
-   I = defining_ideal(X)
-   S = base_ring(I)
-   nl = length(gens(S))-codim(I)-2
-   rd = _random_vector(S, nl, 1)
-   J = ideal(S, rd)+I
-   dd = dim(J)
-   while !(dd == 2)
-      rd = _random_vector(S, nl, 1)
-      J = ideal(S, rd)+I
-      dd = dim(J)
-   end
-   return _arithmetic_genus(J)
+  Pn = ambient_coordinate_ring(X)
+  A_quo, _ = quo(Pn, defining_ideal(X))
+  P = hilbert_polynomial(A_quo)
+  d = 2 * coeff(P, 2)
+  c1 = coeff(P, 1)
+  return ZZ(d // 2 + 1 - c1)
 end
 
 @doc raw"""
@@ -213,9 +206,9 @@ end
 canonical_bundle(X::AbsProjectiveVariety) = canonical_module(X)
 
 @doc raw"""
-    adjunction_process(X::AbsProjectiveVariety, steps::Int=0)
+    adjunction_process(X::AbsProjectiveVariety; steps::Int=0)
 
-Given a smooth surface `X` and a non-negative integer `steps`, return data which describes the adjunction process for `X`: 
+Given a smooth surface `X` in characteristic zero and a non-negative integer `steps`, return data which describes the adjunction process for `X`:
 If `steps == 0`, carry out the complete process. Otherwise, carry out the indicated number of steps only.
 
 More precisely, if $X^{(0)} = X \rightarrow X^{(1)}\rightarrow \dots \rightarrow X^{(r)}$ is the sequence of successive adjunction maps and 
@@ -239,7 +232,10 @@ which are obtained by blowing down the exceptional $(-1)$-lines on $X^{(i)}$.
     The function does not check whether `X` is smooth. If you are uncertain, enter `is_smooth(X)` first.
 
 !!! warning
-    At current state, the adjunction process is only implemented for rational and Enriques surfaces. The function does not check whether `X` is rational or an Enriques surface. Note, however, that the adjunction process will give an answer to this question a posteriori in cases where it terminates with a surface which is known to be rational or an Enriques surface.
+    At current state, the adjunction process is only implemented so that it works for surfaces whose canonical bundle is linearly presented.
+
+!!! warning
+    In algebraic geometry experiments which actually aim at finding or studying particular examples over $\mathbb C$, it is often convenient to first work over a finite field to speed up computations. Once promising examples and/or geometric evidence have been found, and no theoretical argument is known for deducing the corresponding results in characteristic zero, one has to verify the results by computations in characteristic zero. The implementation discussed here is based on surface theory over  $\mathbb C$ (on the computer, the surfaces are defined over an exact subfield of $\mathbb C$ which can be handled by OSCAR). In order to allow for experiments in finite characteristic in first tests, we do not force a characteristic-zero restriction. Note, however, that surface theory behaves differently in finite characteristic. So working with an algorithm based on characteristic zero theory does not allow us to draw conclusions with respect to surface classification in finite characteristic.
 
 # Examples
 ```jldoctest
@@ -294,14 +290,12 @@ julia> L[1]
 !!! note
     Inspecting the  returned numerical data in the first example above, we see that the Bordiga surface is the blow-up of the projective plane in 10 points, embedded into projective 4-space by the linear system $H = 4L -\sum_{i=1}^{10} E_i$. Here, $L$ is the preimage of a line and the $E_i$ are the exceptional divisors. In the second example, we see from the output that the terminal object of the adjunction process is a Del Pezzo surface in projective 3-space, that is, the blow-up of the projective plane in 6 points. In sum, we see that `X` is the blow-up of the projective plane in 15 points, embedded into projective 4-space by the linear system $H = 9L - \sum_{i=1}^{6} 3E_i - \sum_{i=7}^{9} 2E_i - \sum_{i=10}^{15} E_i$. 
 """
-function adjunction_process(X::AbsProjectiveVariety, steps::Int = 0)
+function adjunction_process(X::AbsProjectiveVariety; steps::Int = 0)
    @assert steps >= 0
    Pn = ambient_coordinate_ring(X)
    I = defining_ideal(X)
    Y = X
    @req dim(I) == 3 "The given variety is not a surface."
-   @req is_linearly_normal(X) "The given variety is not linearly normal."
-   # TODO If X is not linear normal, embed it as a linearly normal variety first.
    numlist = [(ZZ(ngens(Pn)-1), degree(X), sectional_genus(X), zero(ZZ))]
    ptslist = ProjectiveAlgebraicSet[]
    adjlist = AbstractAlgebra.Generic.MatSpaceElem[] 
@@ -357,6 +351,3 @@ function adjunction_process(X::AbsProjectiveVariety, steps::Int = 0)
    end
    return (numlist, adjlist, ptslist, Y)
 end
-
-
-
