@@ -31,9 +31,6 @@ and lists common GP functions together with their OSCAR counterparts.
   `sort`; `concat` is `vcat`, and `vecsum`, `vecprod`, `vecmax` are
   `sum`, `prod`, `maximum`.
 
-- `?name` shows the documentation in both systems.
-  `##` is `@time`, and `\r file` is `include("file.jl")`.
-
 - A trailing `;` suppresses the output of a value in both systems,
   see [Semicolons and output](@ref).
 
@@ -117,6 +114,16 @@ and lists common GP functions together with their OSCAR counterparts.
   julia> class_group(OK)
   (Z/2, Class group map of set of ideals of OK)
   ```
+
+## Interactive sessions
+
+- `?name` shows the documentation in both systems.
+- Instead of the timer (`#`, `##`), use `@time f(x)`.
+- `%` is `ans`.
+- `\r file` and `read("file")` are `include("file.jl")`.
+- `writebin("file", x)` is `save("file.mrdi", x)`, and `load("file.mrdi")`
+  reads it back, see [Serialization](@ref).
+- `\q` and `quit` are `exit()`.
 
 ## Common GP functions and their OSCAR counterparts
 
