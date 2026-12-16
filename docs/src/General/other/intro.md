@@ -188,4 +188,4 @@ Some hints for finding the function you are looking for:
   `@time f(x)`.
 - Read a file with Julia code with `include("file.jl")`.
 - Save OSCAR objects to a file with `save("file.mrdi", x)` and read
-  them back with `load("file.mrdi")`, see [Serialization](@ref).
+  them back with `load("file.mrdi")`, see [Serialization](@ref serialization).
