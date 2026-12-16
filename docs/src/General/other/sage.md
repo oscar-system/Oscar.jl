@@ -129,10 +129,8 @@ so most of the differences are differences between these two languages.
   OSCAR builds on GAP and Singular just as SageMath does, but use the
   OSCAR functions (`symmetric_group(4)`, `groebner_basis(I)`) whenever
   they exist; they take care of the conversions and return OSCAR
-  objects. Should your needs go beyond them, GAP can be reached as
-  described in [GAP Integration](@ref), and Singular through the Julia
-  package
-  [Singular.jl](https://github.com/oscar-system/Singular.jl).
+  objects. Should your needs go beyond them, see
+  [GAP Integration](@ref) and [Singular Integration](@ref).
 
 - **GAP can call back into OSCAR.**
   SageMath calls GAP and Singular, but they cannot call SageMath.
