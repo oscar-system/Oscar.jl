@@ -6,7 +6,7 @@ algebra.
 There is no interface between the two systems, though,
 so this page is about translating what you know from SageMath to OSCAR.
 SageMath is built on Python, OSCAR is built on Julia,
-so most of the differences are differences between these two languages.
+so many of the differences are differences between these two languages.
 
 !!! note "Help wanted"
     This page is a start. Please tell us what is missing, see
