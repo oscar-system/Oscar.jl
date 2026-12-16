@@ -776,6 +776,160 @@ macro free_group(n::Int, sym = :f)
   end)
 end
 
+@doc raw"""
+    @fp_group(gens... | rels...)
+
+Return the finitely presented group with generators `gens` and relations
+`rels`, and introduce its generators as Julia variables into the current
+scope.
+
+The generators are given by names, the relations are expressions in them;
+each is one of
+- a word `w`, meaning the relation `w = 1`,
+- a relation `v = w`, where `1` denotes the identity,
+- a chain `u = v = w`, meaning `u = v` and `v = w`.
+
+Inside the relations, `[x, y]` denotes the commutator `comm(x, y)`
+$= x^{-1} y^{-1} x y$, and `[x, y, z]` the left-normed commutator
+`[[x, y], z]`. As for all group elements, `x^y` denotes $y^{-1} x y$.
+
+# Examples
+```jldoctest
+julia> G = @fp_group(a, b | a^2, b^3, (a*b)^2 = 1)
+Finitely presented group
+
+julia> describe(G)
+"S3"
+
+julia> a^b
+b^-1*a*b
+
+julia> H = @fp_group(x, y | [x, y], x^4 = y^6 = 1);
+
+julia> relators(H)
+3-element Vector{FPGroupElem}:
+ x^-1*y^-1*x*y
+ x^4*y^-6
+ y^6
+
+julia> order(H)
+24
+```
+"""
+macro fp_group(args...)
+  gen_names, relations = _parse_fp_group_macro_args(args)
+  F = gensym(:F)
+  relators = [_fp_group_macro_relators(F, r) for r in relations]
+  gen_tuple = Expr(:tuple, gen_names...)
+  G = gensym(:G)
+  return esc(quote
+    $G = let $F = $free_group($(Expr(:vect, QuoteNode.(gen_names)...)))
+      local $(gen_names...)
+      $gen_tuple = $gens($F)
+      $quo($F, $vcat($(relators...)))[1]
+    end
+    $gen_tuple = $gens($G)
+    $G
+  end)
+end
+
+# Split the arguments of `@fp_group` into the generator names and the
+# relation expressions. `|` binds tighter than `=` and `==`, so it sits on
+# the left spine of the argument that follows the last generator:
+# `c | a^2 = b` arrives as `(c | a^2) = b`.
+function _parse_fp_group_macro_args(args)
+  @req !any(x -> Meta.isexpr(x, :parameters), args) "relations must be separated by `,`, not `;`"
+  i = findfirst(_has_fp_group_bar, args)
+  @req i !== nothing "generators and relations must be separated by `|`"
+  @req count(_has_fp_group_bar, args) == 1 "only one `|` is allowed"
+
+  rest, last_gen = _split_fp_group_bar(args[i])
+  @req !_has_fp_group_bar(last_gen) && !_has_fp_group_bar(rest) "only one `|` is allowed"
+  gen_names = Symbol[_fp_group_gen_name(x) for x in (args[1:i-1]..., last_gen)]
+  @req allunique(gen_names) "generator names must be distinct"
+
+  return gen_names, Any[rest, args[i+1:end]...]
+end
+
+_is_fp_group_bar(ex) = Meta.isexpr(ex, :call, 3) && ex.args[1] === :|
+
+function _has_fp_group_bar(ex)
+  _is_fp_group_bar(ex) && return true
+  Meta.isexpr(ex, :(=)) && return _has_fp_group_bar(ex.args[1])
+  Meta.isexpr(ex, :call) && length(ex.args) >= 2 && return _has_fp_group_bar(ex.args[2])
+  return false
+end
+
+# Return `ex` with its `x | w` replaced by `w`, and `x`.
+function _split_fp_group_bar(ex)
+  _is_fp_group_bar(ex) && return ex.args[3], ex.args[2]
+  ex = copy(ex)
+  pos = Meta.isexpr(ex, :(=)) ? 1 : 2
+  ex.args[pos], x = _split_fp_group_bar(ex.args[pos])
+  return ex, x
+end
+
+function _fp_group_gen_name(x)
+  x isa QuoteNode && (x = x.value)
+  @req x isa Symbol "generator names must be symbols, not `$x`"
+  return x
+end
+
+# Return an expression for the vector of relators that the relation `ex`
+# defines in the free group `F`.
+function _fp_group_macro_relators(F::Symbol, ex)
+  @req !Meta.isexpr(ex, :call) || ex.args[1] !== :(==) "relations are written `v = w`, not `v == w`: $ex"
+
+  # flatten `u = v = w`, whose right hand sides the parser wraps in blocks
+  terms = Any[]
+  while Meta.isexpr(ex, :(=))
+    push!(terms, ex.args[1])
+    ex = _strip_fp_group_block(ex.args[2])
+  end
+  push!(terms, ex)
+
+  # inside a term, `=` would silently rebind a generator
+  for t in terms
+    @req !_fp_group_contains(x -> Meta.isexpr(x, :(=)), t) "`=` may only separate the sides of a relation, not occur inside `$t`"
+    @req !_fp_group_contains(_is_fp_group_bar, t) "`|` may only separate the generators from the relations, not occur inside `$t`"
+  end
+
+  words =[:($_fp_group_macro_word($F, $(_fp_group_commutators(t)), $(string(t)))) for t in terms]
+  length(words) == 1 && return :([$(words[1])])
+  return :([$((:($(*)($(words[k]), $inv($(words[k+1])))) for k in 1:length(words)-1)...)])
+end
+
+_fp_group_contains(pred, ex) = pred(ex) || (ex isa Expr && any(x -> _fp_group_contains(pred, x), ex.args))
+
+function _strip_fp_group_block(ex)
+  Meta.isexpr(ex, :block) || return ex
+  body = filter(x -> !(x isa LineNumberNode), ex.args)
+  length(body) == 1 || return ex
+  return body[1]
+end
+
+# Replace `[x, y, ...]` by left-normed commutators.
+function _fp_group_commutators(ex)
+  ex isa Expr || return ex
+  @req !(ex.head in (:hcat, :vcat)) "commutators are written `[x, y]`, not `$ex`"
+  args = map(_fp_group_commutators, ex.args)
+  ex.head === :vect || return Expr(ex.head, args...)
+  @req length(args) >= 2 "a commutator needs at least two entries: $ex"
+  return foldl((x, y) -> :($_fp_group_macro_comm($x, $y, $(string(ex)))), args)
+end
+
+function _fp_group_macro_comm(x, y, ex::String)
+  @req x isa FPGroupElem && y isa FPGroupElem "square brackets denote commutators of words, not `$ex`"
+  return comm(x, y)
+end
+
+# Return the value `w` of a side of a relation as an element of `F`.
+function _fp_group_macro_word(F::FPGroup, w, ex::String)
+  w isa Integer && isone(w) && return one(F)
+  @req w isa FPGroupElem && parent(w) === F "`$ex` is neither a word in the generators nor 1"
+  return w
+end
+
 
 # FIXME: a function `free_abelian_group` with the same signature is
 # already being defined by Hecke

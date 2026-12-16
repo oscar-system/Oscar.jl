@@ -61,3 +61,63 @@ end
 #  show(w)   # currently runs into a GAP error
   @test syllables(w) == [1 => n]
 end
+
+@testset "@fp_group" begin
+  # generators and relations are entered in one go; the generators of the
+  # resulting group are assigned to Julia variables
+  G = @fp_group(a, b | a^2, b^2, (a*b)^3)
+  @test G isa FPGroup
+  @test describe(G) == "S3"
+  @test gens(G) == [a, b]
+
+  # relators, relations, `1` as identity, chained relations, commutators
+  G = @fp_group(a, b, c |
+          a^2,
+          b^2 = c,
+          a*b*c = 1,
+          a^b = b^c = 1,
+          [a, b],
+          [a, b, c])
+  @test gens(G) == [a, b, c]
+  x, y, z = gens(free_group(G))
+  @test relators(G) == [x^2, y^2*z^-1, x*y*z, y^-1*x*y*z^-1*y^-1*z, z^-1*y*z,
+                        x^-1*y^-1*x*y, y^-1*x^-1*y*x*z^-1*x^-1*y^-1*x*y*z]
+
+  # nested commutators inside larger words
+  G = @fp_group(a, x, y, z |
+          [x, [z, x]^2, y]^3*a^x,
+          [[a, x], [y, z]],
+          (a*[x, y])^-2 = [a, x^-1]^(y*z))
+  A, X, Y, Z = gens(free_group(G))
+  @test relators(G) == [comm(comm(X, comm(Z, X)^2), Y)^3*A^X,
+                        comm(comm(A, X), comm(Y, Z)),
+                        (A*comm(X, Y))^-2*inv(comm(A, X^-1)^(Y*Z))]
+
+  # a relation directly after `|`, a single generator, quoted names,
+  # and variables from the surrounding scope
+  n = 5
+  G = @fp_group(:r | r^n = 1)
+  @test order(G) == 5
+  G = @fp_group(r, s | r^4 = s^2 = (r*s)^2 = 1)
+  @test order(G) == 8
+
+  # relations that evaluate to something other than a word
+  @test_throws ArgumentError @fp_group(a, b | a^2 = 2)
+  @test_throws ArgumentError @fp_group(a, b | a^2 = n)
+  @test_throws ArgumentError @fp_group(a, b | a^sum([1, 2]))
+
+  # malformed input is rejected when the macro is expanded
+  for ex in [:(@fp_group(a, b)),
+             :(@fp_group(a, b | a^2 | b^2)),
+             :(@fp_group(a, b | a^2, b | b^2)),
+             :(@fp_group(a^2, b | b^2)),
+             :(@fp_group(a, a | a^2)),
+             :(@fp_group(a, b | a^2 == b)),
+             :(@fp_group(a, b | [a])),
+             :(@fp_group(a, b | [a b])),
+             :(@fp_group(a, b | a^2; b^2)),
+             :(@fp_group(a, b | (a = b)^2)),
+             :(@fp_group(a, b | a^(a | b)))]
+    @test_throws ArgumentError macroexpand(@__MODULE__, ex; recursive = false)
+  end
+end
