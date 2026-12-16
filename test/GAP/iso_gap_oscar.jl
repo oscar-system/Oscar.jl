@@ -258,3 +258,36 @@ end
       @test_throws ErrorException preimage(iso, polynomial_ring(QQ, :y)[1]())
    end
 end
+
+@testset "multivariate polynomial rings with indeterminates not numbered 1..n" begin
+   # GAP indeterminate numbers differ from positions and are not ascending
+   baserings = [GAP.Globals.Rationals,
+                GAPWrap.GF(2, 3),
+               ]
+   @testset for R in baserings
+      indets = GapObj([GAPWrap.Indeterminate(R, i) for i in [1004, 1001, 1003]])
+      PR = GAP.Globals.PolynomialRing(R, indets)
+      x, y, z = GAPWrap.IndeterminatesOfPolynomialRing(PR)
+      iso = Oscar.iso_gap_oscar(PR)
+      RO = codomain(iso)
+      @test [iso(t) for t in (x, y, z)] == gens(RO)
+      @test [preimage(iso, t) for t in gens(RO)] == [x, y, z]
+
+      pols = [zero(x), one(x), x, x^3+y+1, x*y+z+1, x^2*z^3-y*z]
+      for p in pols
+         @test preimage(iso, iso(p)) == p
+         for q in pols
+            @test iso(p + q) == iso(p) + iso(q)
+            @test iso(p * q) == iso(p) * iso(q)
+         end
+      end
+
+      a, b, c = gens(RO)
+      for p in [a, a^2*c + b, a*b*c - 1]
+         @test iso(preimage(iso, p)) == p
+      end
+
+      @test_throws ErrorException iso(GAPWrap.Indeterminate(R, 1))
+      @test_throws ErrorException image(iso, GAPWrap.Indeterminate(R, 1); check = false)
+   end
+end
