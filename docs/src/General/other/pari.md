@@ -57,9 +57,10 @@ and lists common GP functions together with their OSCAR counterparts.
   the same type and different parents.
   `lift` maps an element of `ZZ/n` back to the integers.
   GP combines values of different kinds freely: `Mod(3, 7) + x` is a
-  polynomial. OSCAR combines elements only if one parent maps naturally
-  into the other, for example `ZZ` into any ring, or the coefficient ring
-  into a polynomial ring; `Zn(3) + x` for `x` in `QQ[:x]` is an error.
+  polynomial. OSCAR typically combines elements when one parent maps
+  naturally into the other, for example `ZZ` into any ring, or the
+  coefficient ring into a polynomial ring; `Zn(3) + x` for `x` in
+  `QQ[:x]` is an error.
 
 - **Real and complex numbers come from a field with a precision.**
   GP computes with a global real precision that `\p` changes, so
