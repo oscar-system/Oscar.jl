@@ -64,7 +64,7 @@ so that we can add a proper OSCAR interface for it.
   ring, which is set by `ring` and `setring`,
   and `imap` or `fetch` move objects between rings.
   In OSCAR, every polynomial knows its ring, `parent(f)` returns it,
-  and objects can only be combined if their rings coincide.
+  and objects can usually only be combined if their rings coincide.
   Ring maps are created with `hom`, and applying such a map moves
   polynomials and ideals to the target ring,
   see [Every object has a parent](@ref).

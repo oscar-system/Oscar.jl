@@ -138,8 +138,8 @@ use the `@show` macro.
 
 ## Indexing starts at 1
 
-Like in GAP, Magma, and Singular, and unlike in Python (and hence in
-SageMath) and polymake, the first entry of a list has index 1.
+Like in GAP, Magma, and Singular, and unlike in Macaulay2, polymake,
+and Python (and hence SageMath), the first entry of a list has index 1.
 Analogously, matrix row and column indices start from 1.
 Ranges include both endpoints: `1:5` consists of the numbers 1 to 5.
 
