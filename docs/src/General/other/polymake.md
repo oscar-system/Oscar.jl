@@ -112,5 +112,6 @@ julia> f_vector(P)
 julia> volume(P)
 1
 ```
-Both drop the point ``(\frac{1}{2}, \frac{1}{2})``, which is not a vertex,
-and OSCAR omits the leading `1` of polymake's homogeneous coordinates.
+Both drop the point ``(\frac{1}{2}, \frac{1}{2})``, which is not a vertex
+but an interior point, and OSCAR omits the leading `1` of polymake's
+homogeneous coordinates.
