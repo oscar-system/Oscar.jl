@@ -92,6 +92,32 @@ so most of the differences are differences between these two languages.
   which returns the quotient together with the projection,
   see [Many constructors return more than one object](@ref).
 
+- **The monomial ordering is not part of the ring.**
+  A SageMath polynomial ring carries a monomial ordering, and
+  `groebner_basis` and `lm` use it.
+  In OSCAR, the ordering is passed to the functions that depend on it.
+  Both default to the degree reverse lexicographical ordering.
+  ```
+  sage: R.<x,y> = PolynomialRing(QQ, order='lex')
+  sage: R.ideal([x^2 + x + y, x*y^2 + y*x + 1]).groebner_basis()
+  [x - y^3 - y^2 + 1, y^5 + 2*y^4 + y^3 - y^2 - y + 1]
+  ```
+  corresponds to
+  ```jldoctest
+  julia> R, (x, y) = polynomial_ring(QQ, [:x, :y]);
+
+  julia> I = ideal(R, [x^2 + x + y, x*y^2 + y*x + 1]);
+
+  julia> groebner_basis(I; ordering = lex(R))
+  Gröbner basis with elements
+    1: y^5 + 2*y^4 + y^3 - y^2 - y + 1
+    2: x - y^3 - y^2 + 1
+  with respect to the ordering
+    lex([x, y])
+  ```
+  To run a whole block of code with another ordering, as in a SageMath
+  ring created with it, use `with_ordering(R, lex(R)) do ... end`.
+
 - **The order of dihedral groups.**
   `DihedralGroup(n)` in SageMath is the dihedral group of order ``2n``,
   OSCAR's `dihedral_group(n)` is the dihedral group of order ``n``,
