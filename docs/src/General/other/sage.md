@@ -33,7 +33,7 @@ so many of the differences are differences between these two languages.
   `G.order()` is `order(G)`, `f.factor()` is `factor(f)`,
   `I.groebner_basis()` is `groebner_basis(I)`.
   Instead of `G.<TAB>` for exploring what one can do with `G`,
-  use `methodswith(typeof(G))`,
+  use `methodswith(typeof(G); supertypes = true)`,
   see [Names of functions](@ref).
 
 - Exponentiation is `^` (as in SageMath, but unlike in plain Python).
@@ -69,8 +69,8 @@ so many of the differences are differences between these two languages.
   SageMath's coercion system finds a common parent for the operands of
   an arithmetic operation, and constructs it if necessary:
   for `x` in `ZZ['x']`, `x + 1/2` lies in `QQ['x']`.
-  OSCAR combines elements only if one parent maps naturally into the
-  other, for example `ZZ` into any ring, or the coefficient ring into a
+  OSCAR combines ring elements only if one parent maps naturally into
+  the other, for example `ZZ` into any ring, or the coefficient ring into a
   polynomial ring, also over several levels: an element of `GF(5)` can
   be added to a polynomial in `y` over `GF(5)[x]`.
   For `x` in `ZZ[:x]`, `x + QQ(1, 2)` is an error;
@@ -158,10 +158,11 @@ so many of the differences are differences between these two languages.
 - `%time f(x)` is `@time f(x)`, and `_` is `ans`.
 - `load("file.sage")` is `include("file.jl")`.
   `attach("file.sage")`, which reads the file again whenever it changes,
-  is `includet("file.jl")` from the package
-  [Revise.jl](https://github.com/timholy/Revise.jl).
+  comes closest to `includet("file.jl")` from the package
+  [Revise.jl](https://github.com/timholy/Revise.jl), which updates the
+  functions defined in the file but does not rerun other code in it.
 - OSCAR's `save` and `load` write and read objects, as SageMath's do
-  with `.sobj` files, see [Serialization](@ref); `load` does not run
+  with `.sobj` files, see [Serialization](@ref serialization); `load` does not run
   code.
 - `quit` is `exit()`.
 
@@ -183,17 +184,17 @@ Otherwise, the method `x.foo(y)` is the function `foo(x, y)`.
 | `max(L)`, `min(L)`, `sum(L)`, `prod(L)` | `maximum(L)`, `minimum(L)`, `sum(L)`, `prod(L)` |
 | `set(L)` | `Set(L)` or `unique(L)` |
 | `A \| B`, `A & B`, `A - B` | `union(A, B)`, `intersect(A, B)`, `setdiff(A, B)` |
-| `Combinations(L, k)`, `Partitions(n)` | `combinations(L, k)`, `partitions(n)` |
+| `Combinations(L, k)`, `Partitions(n)` | `combinations(L, k)` (for distinct entries of `L`), `partitions(n)` |
 | `cartesian_product([A, B])` | `Iterators.product(A, B)` |
 
 ### Integers and rational numbers
 
 | SageMath | OSCAR |
 |:---------|:------|
-| `binomial(n, k)`, `factorial(n)` | `binomial(n, k)`, `factorial(ZZ(n))` |
+| `binomial(n, k)`, `factorial(n)` | `binomial(ZZ(n), ZZ(k))`, `factorial(ZZ(n))` |
 | `power_mod(a, e, m)` | `powermod(a, e, m)` |
 | `CRT([r1, r2], [m1, m2])` | `crt([r1, r2], [m1, m2])` |
-| `floor(q)`, `ceil(q)`, `round(q)` | `floor(ZZRingElem, q)`, `ceil(ZZRingElem, q)`, `round(ZZRingElem, q)` |
+| `floor(q)`, `ceil(q)`, `round(q)` | `floor(ZZRingElem, q)`, `ceil(ZZRingElem, q)`, `round(ZZRingElem, q, RoundNearest)` |
 | `Integers(n)`, `Zmod(n)` | `residue_ring(ZZ, n)` |
 | `GF(q)`, `GF(q, 'a')` | `GF(q)` |
 | `RR`, `CC`, `RealField(100)` | `RealField()`, `ComplexField()`, `ArbField(100)` |
@@ -258,7 +259,7 @@ Otherwise, the method `x.foo(y)` is the function `foo(x, y)`.
 | `M.transpose()`, `M.inverse()` | `transpose(M)`, `inv(M)` |
 | `M.change_ring(R)` | `change_base_ring(R, M)` |
 | `M.kernel()`, `M.right_kernel()` | `kernel(M)`, `kernel(M; side = :right)` |
-| `M.hermite_form()`, `M.smith_form()` | `hnf(M)`, `snf(M)` |
+| `M.hermite_form()`, `M.smith_form()` | `hnf(M)`, `snf_with_transform(M)` |
 
 ### Polyhedral geometry and graphs
 
