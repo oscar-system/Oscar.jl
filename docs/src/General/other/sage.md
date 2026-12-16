@@ -178,7 +178,7 @@ so most of the differences are differences between these two languages.
 | `G.centralizer(x)`, `G.normalizer(H)` | `centralizer(G, x)`, `normalizer(G, H)` |
 | `G.sylow_subgroup(p)` | `sylow_subgroup(G, p)` |
 | `G.quotient(N)` | `quo(G, N)` |
-| `H.is_subgroup(G)`, `H.is_normal(G)` | `is_subgroup(H, G)`, `is_normal_subgroup(H, G)` |
+| `H.is_subgroup(G)`, `H.is_normal(G)` | `is_subset(H, G)`, `is_normal_subgroup(H, G)` |
 | `G.is_abelian()`, `G.is_solvable()`, `G.is_simple()` | `is_abelian(G)`, `is_solvable(G)`, `is_simple(G)` |
 | `G.conjugacy_classes()` | `conjugacy_classes(G)` |
 | `G.character_table()` | `character_table(G)` |
@@ -200,7 +200,7 @@ so most of the differences are differences between these two languages.
 | `f.coefficients()`, `f.monomials()` | `coefficients(f)`, `monomials(f)` |
 | `f.lc()`, `f.lm()`, `f.lt()` | `leading_coefficient(f)`, `leading_monomial(f)`, `leading_term(f)` |
 | `f.factor()`, `f.is_irreducible()` | `factor(f)`, `is_irreducible(f)` |
-| `f.roots()` | `roots(f)` |
+| `f.roots()` | `roots(f)`, without multiplicities |
 | `f.discriminant()`, `f.resultant(g)` | `discriminant(f)`, `resultant(f, g)` |
 | `R.ideal([f, g])` | `ideal(R, [f, g])` |
 | `I.groebner_basis()` | `groebner_basis(I)` |
