@@ -14,6 +14,27 @@ using HomotopyContinuation
     @test length(ws.R) == 3
   end
 
+  @testset "Parametric systems" begin
+    @var u v x y
+    A, (a, b) = polynomial_ring(QQ, [:u, :v])
+    R, (s, t) = polynomial_ring(A, [:x, :y])
+    @test System(ideal([s^2 - a, t - b])) == System([x^2 - u, y - v]; variables=[x, y], parameters=[u, v])
+
+    K, (a, b) = rational_function_field(QQ, [:u, :v])
+    R, (s, t) = polynomial_ring(K, [:x, :y])
+    F = System(ideal([s - inv(a - b), t - b]))
+    @test F == System([x - 1/(u - v), y - v]; variables=[x, y], parameters=[u, v])
+
+    result = HomotopyContinuation.solve(F; target_parameters=[1.25, 1.0], show_progress=false)
+    @test HomotopyContinuation.solutions(result) ≈ [[4.0, 1.0]]
+
+    # Overlapping variables and parameters
+    K, (u, _) = rational_function_field(QQ, [:u, :v])
+    R, (x,) = polynomial_ring(K, [:u])
+    I = ideal([x - u])
+    @test_throws ArgumentError System(I; parameters=[HomotopyContinuation.Variable(:v)])
+  end
+
   # here for future test
   # @testset "" begin
   #   R, a = polynomial_ring(QQ, :a => (1:2, 1:2))

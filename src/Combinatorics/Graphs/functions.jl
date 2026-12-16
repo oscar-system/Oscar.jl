@@ -786,7 +786,10 @@ julia> degree(g, 1)
 5
 ```
 """
-degree(g::Graph, v::Int64) = length(neighbors(g, v))
+degree(g::Graph, v::Int64) = _graph_degree(g, v)
+
+_graph_degree(g::Graph{Undirected}, v::Int64) = Int(Polymake._degree(pm_object(g), v - 1))
+_graph_degree(g::Graph{Directed}, v::Int64) = Int(Polymake._outdegree(pm_object(g), v - 1))
 
 @doc raw"""
     indegree(g::Graph{Directed} [, v::Int64])
@@ -814,7 +817,7 @@ julia> indegree(g)
  0
 ```
 """
-indegree(g::Graph{Directed}, v::Int64) = length(inneighbors(g, v))
+indegree(g::Graph{Directed}, v::Int64) = Int(Polymake._indegree(pm_object(g), v - 1))
 
 @doc raw"""
     outdegree(g::Graph{Directed} [, v::Int64])
@@ -842,11 +845,11 @@ julia> outdegree(g)
  0
 ```
 """
-outdegree(g::Graph{Directed}, v::Int64) = length(outneighbors(g, v))
+outdegree(g::Graph{Directed}, v::Int64) = Int(Polymake._outdegree(pm_object(g), v - 1))
 
-degree(g::Graph) = [ length(neighbors(g, v)) for v in 1:n_vertices(g) ]
-indegree(g::Graph{Directed}) = [ length(inneighbors(g, v)) for v in 1:n_vertices(g) ]
-outdegree(g::Graph{Directed}) = [ length(outneighbors(g, v)) for v in 1:n_vertices(g) ]
+degree(g::Graph) = degree.(Ref(g), vertices(g))
+indegree(g::Graph{Directed}) = indegree.(Ref(g), vertices(g))
+outdegree(g::Graph{Directed}) = outdegree.(Ref(g), vertices(g))
 
 
 @doc raw"""
