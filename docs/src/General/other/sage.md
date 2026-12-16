@@ -160,6 +160,10 @@ so most of the differences are differences between these two languages.
 
 ## Common SageMath functions and their OSCAR counterparts
 
+The tables list SageMath functions whose OSCAR counterparts differ in
+name or arguments.
+Otherwise, the method `x.foo(y)` is the function `foo(x, y)`.
+
 ### Lists
 
 | SageMath | OSCAR |
@@ -174,23 +178,15 @@ so most of the differences are differences between these two languages.
 | `A \| B`, `A & B`, `A - B` | `union(A, B)`, `intersect(A, B)`, `setdiff(A, B)` |
 | `Combinations(L, k)`, `Partitions(n)` | `combinations(L, k)`, `partitions(n)` |
 | `cartesian_product([A, B])` | `Iterators.product(A, B)` |
-| `copy(x)`, `deepcopy(x)` | `copy(x)`, `deepcopy(x)` |
 
 ### Integers and rational numbers
 
 | SageMath | OSCAR |
 |:---------|:------|
-| `ZZ`, `QQ` | `ZZ`, `QQ` |
-| `factor(n)`, `n.factor()` | `factor(n)` |
-| `is_prime(n)`, `next_prime(n)` | `is_prime(n)`, `next_prime(n)` |
-| `divisors(n)`, `euler_phi(n)` | `divisors(n)`, `euler_phi(n)` |
-| `gcd(a, b)`, `lcm(a, b)` | `gcd(a, b)`, `lcm(a, b)` |
 | `binomial(n, k)`, `factorial(n)` | `binomial(n, k)`, `factorial(ZZ(n))` |
 | `power_mod(a, e, m)` | `powermod(a, e, m)` |
 | `CRT([r1, r2], [m1, m2])` | `crt([r1, r2], [m1, m2])` |
-| `q.numerator()`, `q.denominator()` | `numerator(q)`, `denominator(q)` |
 | `floor(q)`, `ceil(q)`, `round(q)` | `floor(ZZRingElem, q)`, `ceil(ZZRingElem, q)`, `round(ZZRingElem, q)` |
-| `isqrt(n)`, `n.is_square()` | `isqrt(n)`, `is_square(n)` |
 | `Integers(n)`, `Zmod(n)` | `residue_ring(ZZ, n)` |
 | `GF(q)`, `GF(q, 'a')` | `GF(q)` |
 | `RR`, `CC`, `RealField(100)` | `RealField()`, `ComplexField()`, `ArbField(100)` |
@@ -206,24 +202,15 @@ so most of the differences are differences between these two languages.
 | `PermutationGroup([[(1,2,3,4)], [(1,2)]])` | `permutation_group(4, [cperm([1, 2, 3, 4]), cperm([1, 2])])` |
 | `G((1,2,3))` | `cperm(G, [1, 2, 3])` |
 | `Permutation([2, 3, 1])` | `perm([2, 3, 1])` |
-| `G.order()`, `g.order()` | `order(G)`, `order(g)` |
 | `G.gens()`, `G.gen(0)` | `gens(G)`, `G[1]` or `gen(G, 1)` |
 | `G.identity()` | `one(G)` |
 | `G.list()` | `collect(G)` |
 | `G.random_element()` | `rand(G)` |
 | `G.subgroup([a, b])` | `sub(G, [a, b])` |
 | `G.center()`, `G.commutator()` | `center(G)`, `derived_subgroup(G)` |
-| `G.centralizer(x)`, `G.normalizer(H)` | `centralizer(G, x)`, `normalizer(G, H)` |
-| `G.sylow_subgroup(p)` | `sylow_subgroup(G, p)` |
 | `G.quotient(N)` | `quo(G, N)` |
 | `H.is_subgroup(G)`, `H.is_normal(G)` | `is_subset(H, G)`, `is_normal_subgroup(H, G)` |
-| `G.is_abelian()`, `G.is_solvable()`, `G.is_simple()` | `is_abelian(G)`, `is_solvable(G)`, `is_simple(G)` |
-| `G.conjugacy_classes()` | `conjugacy_classes(G)` |
-| `G.character_table()` | `character_table(G)` |
 | `G.structure_description()`, `G.group_id()` | `describe(G)`, `small_group_identification(G)` |
-| `G.is_isomorphic(H)` | `is_isomorphic(G, H)` |
-| `G.orbit(x)`, `G.stabilizer(x)` | `orbit(G, x)`, `stabilizer(G, x)` |
-| `G.is_transitive()` | `is_transitive(G)` |
 | `g.sign()`, `g.cycle_type()` | `sign(g)`, `cycle_structure(g)` |
 
 ### Polynomials and ideals
@@ -232,18 +219,11 @@ so most of the differences are differences between these two languages.
 |:---------|:------|
 | `R.<x, y> = PolynomialRing(QQ)` | `R, (x, y) = polynomial_ring(QQ, [:x, :y])` |
 | `S.<t> = QQ[]` | `S, t = polynomial_ring(QQ, :t)` |
-| `f.degree()`, `f.total_degree()` | `degree(f)`, `total_degree(f)` |
-| `f.derivative(x)` | `derivative(f, x)` |
 | `f(1, 2)` | `f(1, 2)` or `evaluate(f, [1, 2])` |
-| `f.coefficients()`, `f.monomials()` | `coefficients(f)`, `monomials(f)` |
 | `f.lc()`, `f.lm()`, `f.lt()` | `leading_coefficient(f)`, `leading_monomial(f)`, `leading_term(f)` |
-| `f.factor()`, `f.is_irreducible()` | `factor(f)`, `is_irreducible(f)` |
 | `f.roots()` | `roots(f)`, without multiplicities |
-| `f.discriminant()`, `f.resultant(g)` | `discriminant(f)`, `resultant(f, g)` |
 | `R.ideal([f, g])` | `ideal(R, [f, g])` |
-| `I.groebner_basis()` | `groebner_basis(I)` |
 | `I.dimension()`, `I.radical()` | `dim(I)`, `radical(I)` |
-| `I.primary_decomposition()` | `primary_decomposition(I)` |
 | `I.elimination_ideal(x)` | `eliminate(I, [x])` |
 | `I.reduce(f)`, `f in I` | `normal_form(f, I)`, `f in I` |
 | `I.variety()` | `rational_solutions(I)` |
@@ -256,30 +236,21 @@ so most of the differences are differences between these two languages.
 | `K.<a> = NumberField(f)` | `K, a = number_field(f, "a")` |
 | `CyclotomicField(n)`, `QuadraticField(d)` | `cyclotomic_field(n)`, `quadratic_field(d)` |
 | `K.ring_of_integers()`, `K.maximal_order()` | `maximal_order(K)` |
-| `K.discriminant()`, `K.degree()` | `discriminant(K)`, `degree(K)` |
 | `a.minpoly()`, `a.norm()`, `a.trace()` | `minpoly(a)`, `norm(a)`, `tr(a)` |
-| `K.class_group()`, `K.class_number()` | `class_group(K)`, `class_number(K)` |
 | `K.unit_group()` | `unit_group(maximal_order(K))` |
-| `K.galois_group()` | `galois_group(K)` |
 | `K.ideal(2)` | `ideal(maximal_order(K), 2)` |
-| `I.factor()`, `I.is_prime()` | `factor(I)`, `is_prime(I)` |
 
 ### Matrices
 
 | SageMath | OSCAR |
 |:---------|:------|
 | `matrix(QQ, [[1, 2], [3, 4]])` | `matrix(QQ, [1 2; 3 4])` |
-| `identity_matrix(QQ, n)`, `zero_matrix(QQ, m, n)` | `identity_matrix(QQ, n)`, `zero_matrix(QQ, m, n)` |
 | `vector(QQ, [1, 2])` | `QQ.([1, 2])` |
-| `M.nrows()`, `M.ncols()` | `nrows(M)`, `ncols(M)` |
 | `M[i, j]`, `M[i]` | `M[i + 1, j + 1]`, `M[i + 1, :]` |
 | `M.det()`, `M.trace()`, `M.rank()` | `det(M)`, `tr(M)`, `rank(M)` |
 | `M.transpose()`, `M.inverse()` | `transpose(M)`, `inv(M)` |
 | `M.change_ring(R)` | `change_base_ring(R, M)` |
-| `M.charpoly()`, `M.minpoly()` | `charpoly(M)`, `minpoly(M)` |
-| `M.eigenvalues()` | `eigenvalues(M)` |
 | `M.kernel()`, `M.right_kernel()` | `kernel(M)`, `kernel(M; side = :right)` |
-| `M.rref()` | `rref(M)` |
 | `M.hermite_form()`, `M.smith_form()` | `hnf(M)`, `snf(M)` |
 
 ### Polyhedral geometry and graphs
@@ -288,7 +259,4 @@ so most of the differences are differences between these two languages.
 |:---------|:------|
 | `Polyhedron(vertices = [[0, 0], [1, 0], [0, 1]])` | `convex_hull([0 0; 1 0; 0 1])` |
 | `polytopes.cube()` | `cube(3)` |
-| `P.vertices()`, `P.facets()` | `vertices(P)`, `facets(P)` |
-| `P.f_vector()`, `P.dim()`, `P.volume()` | `f_vector(P)`, `dim(P)`, `volume(P)` |
 | `Graph([(1, 2), (2, 3)])` | `graph_from_edges([[1, 2], [2, 3]])` |
-| `G.is_connected()`, `G.automorphism_group()` | `is_connected(G)`, `automorphism_group(G)` |
