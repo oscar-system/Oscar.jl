@@ -44,10 +44,6 @@ so most of the differences are differences between these two languages.
   `str(x)` is `string(x)`, `type(x)` is `typeof(x)`,
   and `isinstance(x, T)` is `x isa T`.
 
-- `?f` works in both systems.
-  `%time f(x)` is `@time f(x)`, and `load("file.sage")` is
-  `include("file.jl")`.
-
 - SageMath's preparser syntax `R.<x, y> = PolynomialRing(QQ)` and
   `K.<a> = NumberField(f)` do not exist.
   The OSCAR constructors return the ring together with its generators:
@@ -145,6 +141,22 @@ so most of the differences are differences between these two languages.
   This makes it possible, for example, to take a GAP package and
   replace some of its functions by Julia code, while the rest of the
   package keeps working unchanged.
+
+## Interactive sessions
+
+- `?f` works in both systems.
+  `f??` is `@less f(x)`, which shows the source of the method that the
+  call `f(x)` would use; `q` leaves the viewer.
+  `@edit f(x)` opens it in an editor.
+- `%time f(x)` is `@time f(x)`, and `_` is `ans`.
+- `load("file.sage")` is `include("file.jl")`.
+  `attach("file.sage")`, which reads the file again whenever it changes,
+  is `includet("file.jl")` from the package
+  [Revise.jl](https://github.com/timholy/Revise.jl).
+- OSCAR's `save` and `load` write and read objects, as SageMath's do
+  with `.sobj` files, see [Serialization](@ref); `load` does not run
+  code.
+- `quit` is `exit()`.
 
 ## Common SageMath functions and their OSCAR counterparts
 
