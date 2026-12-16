@@ -162,6 +162,7 @@ function _primary_invariants_via_optimal_hsop(
   degree_bound::Int=1,
   primary_degrees::Vector{Int}=Int[],
 )
+  @credit OscarCredits[:Kem99]
   iters = Dict{Int,VectorSpaceIterator}()
   ideals = Dict{
     Set{elem_type(polynomial_ring(RG))},
