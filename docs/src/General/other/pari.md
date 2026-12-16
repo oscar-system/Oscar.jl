@@ -45,7 +45,9 @@ and lists common GP functions together with their OSCAR counterparts.
   In Julia, `2^100` evaluates to `0` and `7/2` to the floating point
   number `3.5`; write `ZZ(2)^100` and `QQ(7, 2)`,
   see [Integers and rational numbers](@ref other_integers).
-  GP's `7\2` and `7%2` are `div(7, 2)` and `mod(7, 2)`.
+  For a positive `b`, GP's `a\b` and `a%b` are `fld(a, b)` and
+  `mod(a, b)`; for a negative `b` they differ, since the remainder in GP
+  is never negative.
 
 - **The ring comes first.**
   In GP, `Mod(3, 7)` and `x^2 + 1` are just values, and the ring they
@@ -118,7 +120,7 @@ and lists common GP functions together with their OSCAR counterparts.
 | `factor(n)`, `isprime(n)`, `nextprime(n)` | `factor(n)`, `is_prime(n)`, `next_prime(n)` |
 | `divisors(n)`, `numdiv(n)`, `sigma(n)` | `divisors(n)`, `divisor_sigma(n, 0)`, `divisor_sigma(n, 1)` |
 | `eulerphi(n)`, `moebius(n)` | `euler_phi(n)`, `moebius_mu(n)` |
-| `gcd(a, b)`, `lcm(a, b)`, `bezout(a, b)` | `gcd(a, b)`, `lcm(a, b)`, `gcdx(a, b)` |
+| `gcd(a, b)`, `lcm(a, b)`, `bezout(a, b)` | `gcd(a, b)`, `lcm(a, b)`, `gcdx(a, b)` (returns `(d, u, v)`, not `[u, v, d]`) |
 | `binomial(n, k)`, `fibonacci(n)` | `binomial(n, k)`, `fibonacci(n)` |
 | `issquare(n)`, `sqrtint(n)`, `sqrtnint(n, k)` | `is_square(n)`, `isqrt(n)`, `iroot(n, k)` |
 | `kronecker(a, n)` | `kronecker_symbol(a, n)`, `jacobi_symbol(a, n)` |
@@ -136,7 +138,7 @@ and lists common GP functions together with their OSCAR counterparts.
 |:---|:------|
 | `x` | `R, x = polynomial_ring(QQ, :x)` |
 | `poldegree(f)`, `polcoef(f, i)` | `degree(f)`, `coeff(f, i)` |
-| `Vec(f)` | `collect(coefficients(f))` |
+| `Vec(f)`, `Vecrev(f)` | `reverse(collect(coefficients(f)))`, `collect(coefficients(f))` |
 | `deriv(f)`, `subst(f, x, 2)` | `derivative(f)`, `evaluate(f, 2)` |
 | `factor(f)`, `polisirreducible(f)` | `factor(f)`, `is_irreducible(f)` |
 | `polroots(f)` | `roots(AcbField(64), f)` |
@@ -157,8 +159,8 @@ and lists common GP functions together with their OSCAR counterparts.
 | `idealfactor(nf, x)`, `idealnorm(nf, I)` | `factor(I)`, `norm(I)` |
 | `nfeltnorm(nf, a)`, `nfelttrace(nf, a)` | `norm(a)`, `tr(a)` |
 | `minpoly(a)`, `charpoly(a)` | `minpoly(a)`, `charpoly(a)` |
-| `quadgen(d)`, `qfbclassno(d)` | `quadratic_field(d)`, `class_number(quadratic_field(d)[1])` |
-| `polcyclo(n)` | `cyclotomic_field(n)` |
+| `quadgen(d)` | `quadratic_field(d)` |
+| `polcyclo(n)` | `cyclotomic_polynomial(n)` |
 
 ### Elliptic curves
 
@@ -170,20 +172,20 @@ and lists common GP functions together with their OSCAR counterparts.
 | `elltors(e)` | `torsion_structure(E)`, `torsion_points(E)` |
 | `elladd(e, P, Q)`, `ellneg(e, P)` | `P + Q`, `-P` |
 | `ellorder(e, P)` | `order(P)` |
-| `ellisoncurve(e, P)` | `P in E` |
+| `ellisoncurve(e, [x, y])` | `is_on_curve(E, [x, y])` |
 
 ### Matrices and vectors
 
 | GP | OSCAR |
 |:---|:------|
-| `[1, 2; 3, 4]` | `matrix(ZZ, [1 2; 3 4])` |
+| `[1, 2; 3, 4]` | `matrix(ZZ, [1 2; 3 4])`, or `matrix(QQ, [1 2; 3 4])` for `1/M` and `matsolve` |
 | `matid(n)`, `matsize(M)` | `identity_matrix(ZZ, n)`, `size(M)` |
 | `matdet(M)`, `matrank(M)`, `M~` | `det(M)`, `rank(M)`, `transpose(M)` |
 | `1/M` | `inv(M)` |
 | `matsolve(M, b)` | `solve(M, b; side = :right)` |
 | `matker(M)` | `kernel(M; side = :right)` |
 | `mathnf(M)`, `matsnf(M)` | `hnf(M)`, `snf(M)` |
-| `charpoly(M)`, `mateigen(M)` | `charpoly(M)`, `eigenvalues(M)` |
+| `charpoly(M)`, `mateigen(M)` | `charpoly(M)`, `eigenspaces(M)` |
 | `[1, 2, 3]`, `#v`, `v[1]` | `[1, 2, 3]`, `length(v)`, `v[1]` |
 | `concat(v, w)`, `vecsort(v)` | `vcat(v, w)`, `sort(v)` |
 | `apply(f, v)`, `select(f, v)` | `map(f, v)`, `filter(f, v)` |
