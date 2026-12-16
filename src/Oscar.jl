@@ -118,7 +118,6 @@ function __init__()
      "smallgrp", # small groups library
      "sotgrps",  # small groups library extension
      "transgrp", # transitive groups library
-     "wedderga", # provides a function to compute Schur indices
      ]
     GAP.Packages.load(pkg) || error("cannot load the GAP package $pkg")
   end

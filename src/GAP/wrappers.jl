@@ -408,7 +408,6 @@ GAP.@wrap RightCoset(x::GapObj, y::GapObj)::GapObj
 GAP.@wrap RightTransversal(x::GapObj, y::GapObj)::GapObj
 GAP.@wrap RootSystem(x::GapObj)::GapObj
 GAP.@wrap ScalarProduct(x::GapObj, y::GapObj, z::GapObj)::GAP.Obj
-GAP.@wrap SchurIndexByCharacter(x::GapObj, y::GapObj, z::GapObj)::GAP.Obj
 GAP.@wrap Set(x::GapObj)::GapObj
 GAP.@wrap SetConjugacyClasses(x::Any, y::Any)::Nothing
 GAP.@wrap SetInfoLevel(x::GapObj, y::Int)::Nothing
