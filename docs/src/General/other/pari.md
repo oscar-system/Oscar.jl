@@ -27,9 +27,6 @@ and lists common GP functions together with their OSCAR counterparts.
 
 - `#v` is `length(v)`, and `M~` is `transpose(M)`.
   Vectors and matrices are indexed from 1 in both systems.
-  GP's `apply`, `select` and `vecsort` are Julia's `map`, `filter` and
-  `sort`; `concat` is `vcat`, and `vecsum`, `vecprod`, `vecmax` are
-  `sum`, `prod`, `maximum`.
 
 - A trailing `;` suppresses the output of a value in both systems,
   see [Semicolons and output](@ref).
@@ -127,6 +124,9 @@ and lists common GP functions together with their OSCAR counterparts.
 
 ## Common GP functions and their OSCAR counterparts
 
+Many GP functions have the same name in OSCAR, for example `binomial`,
+`gcd` and `minpoly`; the tables list mostly those that differ.
+
 ### Integers and rational numbers
 
 | GP | OSCAR |
@@ -135,10 +135,8 @@ and lists common GP functions together with their OSCAR counterparts.
 | `divisors(n)`, `numdiv(n)`, `sigma(n)` | `divisors(n)`, `divisor_sigma(n, 0)`, `divisor_sigma(n, 1)` |
 | `eulerphi(n)`, `moebius(n)` | `euler_phi(n)`, `moebius_mu(n)` |
 | `gcd(a, b)`, `lcm(a, b)`, `bezout(a, b)` | `gcd(a, b)`, `lcm(a, b)`, `gcdx(a, b)` (returns `(d, u, v)`, not `[u, v, d]`) |
-| `binomial(n, k)`, `fibonacci(n)` | `binomial(n, k)`, `fibonacci(n)` |
 | `issquare(n)`, `sqrtint(n)`, `sqrtnint(n, k)` | `is_square(n)`, `isqrt(n)`, `iroot(n, k)` |
 | `kronecker(a, n)` | `kronecker_symbol(a, n)`, `jacobi_symbol(a, n)` |
-| `numerator(q)`, `denominator(q)` | `numerator(q)`, `denominator(q)` |
 | `floor(q)`, `ceil(q)`, `round(q)`, `truncate(q)` | `floor(ZZRingElem, q)`, `ceil(ZZRingElem, q)`, `round(ZZRingElem, q)`, `trunc(ZZRingElem, q)` |
 | `Mod(a, n)`, `lift(x)` | `Zn, _ = residue_ring(ZZ, n); Zn(a)`, `lift(x)` |
 | `Mod(a, n)^-1` | `inv(Zn(a))` |
@@ -172,7 +170,6 @@ and lists common GP functions together with their OSCAR counterparts.
 | `idealprimedec(nf, p)` | `prime_decomposition(maximal_order(K), p)` |
 | `idealfactor(nf, x)`, `idealnorm(nf, I)` | `factor(I)`, `norm(I)` |
 | `nfeltnorm(nf, a)`, `nfelttrace(nf, a)` | `norm(a)`, `tr(a)` |
-| `minpoly(a)`, `charpoly(a)` | `minpoly(a)`, `charpoly(a)` |
 | `quadgen(d)` | `quadratic_field(d)` |
 | `polcyclo(n)` | `cyclotomic_polynomial(n)` |
 
@@ -194,14 +191,12 @@ and lists common GP functions together with their OSCAR counterparts.
 |:---|:------|
 | `[1, 2; 3, 4]` | `matrix(ZZ, [1 2; 3 4])`, or `matrix(QQ, [1 2; 3 4])` for `1/M` and `matsolve` |
 | `matid(n)`, `matsize(M)` | `identity_matrix(ZZ, n)`, `size(M)` |
-| `matdet(M)`, `matrank(M)`, `M~` | `det(M)`, `rank(M)`, `transpose(M)` |
+| `matdet(M)`, `matrank(M)` | `det(M)`, `rank(M)` |
 | `1/M` | `inv(M)` |
 | `matsolve(M, b)` | `solve(M, b; side = :right)` |
 | `matker(M)` | `kernel(M; side = :right)` |
 | `mathnf(M)`, `matsnf(M)` | `hnf(M)`, `snf(M)` |
 | `charpoly(M)`, `mateigen(M)` | `charpoly(M)`, `eigenspaces(M)` |
-| `[1, 2, 3]`, `#v`, `v[1]` | `[1, 2, 3]`, `length(v)`, `v[1]` |
 | `concat(v, w)`, `vecsort(v)` | `vcat(v, w)`, `sort(v)` |
 | `apply(f, v)`, `select(f, v)` | `map(f, v)`, `filter(f, v)` |
 | `vecsum(v)`, `vecprod(v)`, `vecmax(v)` | `sum(v)`, `prod(v)`, `maximum(v)` |
-| `Set(v)` | `Set(v)` |
