@@ -78,9 +78,13 @@ so many of the differences are differences between these two languages.
   first. See [Every object has a parent](@ref).
 
 - **There is no symbolic ring.**
-  `sqrt(2)`, `pi`, and `var('u')` have no counterparts;
-  work in an algebraic structure instead, such as a number field
-  (`quadratic_field(2)`) or the algebraic closure `algebraic_closure(QQ)`.
+  Symbolic variables such as `var('u')` have no counterpart.
+  For exact computations with constants such as `sqrt(2)` and `pi`,
+  `CF = CalciumField()` comes closest: it contains algebraic numbers and
+  constants such as `const_pi(CF)` and `exp(CF(1))`, and decides
+  equality where it can, for example `sqrt(CF(2))^2 == 2` is `true`.
+  Often an algebraic structure is the better choice, such as a number
+  field (`quadratic_field(2)`) or `algebraic_closure(QQ)`.
   For numerical values, `RealField()` and `ComplexField()` provide
   ball arithmetic with a global precision, `ArbField(100)` and
   `AcbField(100)` with a precision fixed in the field.
