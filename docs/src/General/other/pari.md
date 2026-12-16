@@ -119,7 +119,7 @@ and lists common GP functions together with their OSCAR counterparts.
 - `%` is `ans`.
 - `\r file` and `read("file")` are `include("file.jl")`.
 - `writebin("file", x)` is `save("file.mrdi", x)`, and `load("file.mrdi")`
-  reads it back, see [Serialization](@ref).
+  reads it back, see [Serialization](@ref serialization).
 - `\q` and `quit` are `exit()`.
 
 ## Common GP functions and their OSCAR counterparts
@@ -137,7 +137,7 @@ Many GP functions have the same name in OSCAR, for example `binomial`,
 | `gcd(a, b)`, `lcm(a, b)`, `bezout(a, b)` | `gcd(a, b)`, `lcm(a, b)`, `gcdx(a, b)` (returns `(d, u, v)`, not `[u, v, d]`) |
 | `issquare(n)`, `sqrtint(n)`, `sqrtnint(n, k)` | `is_square(n)`, `isqrt(n)`, `iroot(n, k)` |
 | `kronecker(a, n)` | `kronecker_symbol(a, n)`, `jacobi_symbol(a, n)` |
-| `floor(q)`, `ceil(q)`, `round(q)`, `truncate(q)` | `floor(ZZRingElem, q)`, `ceil(ZZRingElem, q)`, `round(ZZRingElem, q)`, `trunc(ZZRingElem, q)` |
+| `floor(q)`, `ceil(q)`, `round(q)`, `truncate(q)` | `floor(ZZRingElem, q)`, `ceil(ZZRingElem, q)`, `floor(ZZRingElem, q + 1//2)`, `trunc(ZZRingElem, q)` |
 | `Mod(a, n)`, `lift(x)` | `Zn, _ = residue_ring(ZZ, n); Zn(a)`, `lift(x)` |
 | `Mod(a, n)^-1` | `inv(Zn(a))` |
 | `chinese(Mod(a, m), Mod(b, n))` | `crt([a, b], [m, n])` |
