@@ -265,7 +265,7 @@ end
 function _q_binomial_coefficients(n::Int, k::Int)
   k = min(k, n - k)
   deg = k*(n-k)
-  c = [zero(ZZ) for _ in 0:deg+n]
+  c = [zero(ZZ) for _ in 0:deg+k]
   c[1] = one(ZZ)
 
   # c[j+1] is the coefficient of q^j; d the current degree
