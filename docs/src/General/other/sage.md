@@ -219,7 +219,7 @@ Otherwise, the method `x.foo(y)` is the function `foo(x, y)`.
 | `S.<t> = QQ[]` | `S, t = polynomial_ring(QQ, :t)` |
 | `f(1, 2)` | `f(1, 2)` or `evaluate(f, [1, 2])` |
 | `f.lc()`, `f.lm()`, `f.lt()` | `leading_coefficient(f)`, `leading_monomial(f)`, `leading_term(f)` |
-| `f.roots()` | `roots(f)`, without multiplicities |
+| `f.roots()`, `f.roots(multiplicities=False)` | `roots_with_multiplicities(f)`, `roots(f)` |
 | `R.ideal([f, g])` | `ideal(R, [f, g])` |
 | `I.dimension()`, `I.radical()` | `dim(I)`, `radical(I)` |
 | `I.elimination_ideal(x)` | `eliminate(I, [x])` |
