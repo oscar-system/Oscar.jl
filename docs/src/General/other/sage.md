@@ -65,12 +65,17 @@ so many of the differences are differences between these two languages.
   In Julia, `2^100` evaluates to `0` and `3/4` to `0.75`,
   see [Integers and rational numbers](@ref other_integers).
 
-- **There is no automatic coercion between parents.**
+- **Coercion does not construct new parents.**
   SageMath's coercion system finds a common parent for the operands of
-  an arithmetic operation.
-  OSCAR requires that the parents coincide, except that integers and
-  rational numbers can be mixed with elements of any ring;
-  see [Every object has a parent](@ref).
+  an arithmetic operation, and constructs it if necessary:
+  for `x` in `ZZ['x']`, `x + 1/2` lies in `QQ['x']`.
+  OSCAR combines elements only if one parent maps naturally into the
+  other, for example `ZZ` into any ring, or the coefficient ring into a
+  polynomial ring, also over several levels: an element of `GF(5)` can
+  be added to a polynomial in `y` over `GF(5)[x]`.
+  For `x` in `ZZ[:x]`, `x + QQ(1, 2)` is an error;
+  `change_base_ring(QQ, x) + QQ(1, 2)` moves `x` to ``\mathbb{Q}[x]``
+  first. See [Every object has a parent](@ref).
 
 - **There is no symbolic ring.**
   `sqrt(2)`, `pi`, and `var('u')` have no counterparts;
