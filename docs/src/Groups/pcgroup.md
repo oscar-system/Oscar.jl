@@ -129,6 +129,7 @@ map_word(g::Union{PcGroupElem, SubPcGroupElem}, genimgs::Vector; genimgs_inv::Ve
 
 ```@docs
 relators(G::PcGroup)
+relative_orders(G::PcGroup)
 hirsch_length(G::PcGroup)
 ```
 
