@@ -282,3 +282,78 @@ end
    @test order(omega_group(-1,4,3))==360
    @test order(omega_group(3,3))==12
 end
+
+@testset "group/permutation_group from permutation generators" begin
+  # the degree is the maximum degree of the generators
+  p = cperm(1:4)
+  q = cperm([1, 2])
+  r = cperm(symmetric_group(6), [5, 6])
+
+  for G in [permutation_group(p, q), permutation_group([p, q]), group(p, q), group([p, q])]
+    @test G isa PermGroup
+    @test degree(G) == 4
+    @test G == symmetric_group(4)
+  end
+
+  for G in [permutation_group(p, r), permutation_group([r, p]), group(r, p), group([p, r])]
+    @test degree(G) == 6
+    @test order(G) == 8
+  end
+
+  @test_throws ArgumentError permutation_group(PermGroupElem[])
+  @test_throws ArgumentError group(PermGroupElem[])
+end
+
+@testset "group from matrices and matrix group elements" begin
+  mats = [matrix(ZZ, [0 -1; 1 -1]), matrix(ZZ, [0 1; 1 0])]
+  G = matrix_group(mats)
+  R = matrix_ring(ZZ, 2)
+  for H in [group(mats), group(mats...), group(mats; check = false),
+            group(gens(G)), group(gens(G)...),
+            group(map(R, mats)), group(map(R, mats)...)]
+    @test H isa MatGroup
+    @test H == G
+  end
+
+  # generators with different parents
+  G = general_linear_group(2, 3)
+  S = special_linear_group(2, 3)
+  x = G(diagonal_matrix(base_ring(G), [-1, 1]))
+  H = group(gens(S)..., x)
+  @test H isa MatGroup
+  @test H == G
+
+  @test_throws ArgumentError group(matrix(ZZ, [2 0; 0 1]))
+  @test_throws ArgumentError group(mats[1], matrix(QQ, [0 1; 1 0]))
+  @test_throws ArgumentError group(mats[1], identity_matrix(ZZ, 3))
+  @test_throws ArgumentError group(ZZMatrix[])
+  @test_throws ArgumentError group(elem_type(R)[])
+  @test_throws ArgumentError group(elem_type(G)[])
+end
+
+@testset "group from elements of pc groups and f.p. groups" begin
+  G = cyclic_group(6)
+  H = group(G[1]^2)
+  @test H isa SubPcGroup
+  @test order(H) == 3
+  @test H == group([G[1]^2])
+
+  # elements of different subgroups of the same full group
+  G = small_group(24, 12)
+  S2 = sylow_subgroup(G, 2)[1]
+  S3 = sylow_subgroup(G, 3)[1]
+  for H in [group(gens(S2)..., gens(S3)...), group(vcat(gens(S2), gens(S3))),
+            group(gens(S3)..., gens(G)...)]
+    @test H isa SubPcGroup
+    @test order(H) == 24
+  end
+  @test_throws ArgumentError group(G[1], cyclic_group(2)[1])
+  @test_throws ArgumentError group(PcGroupElem[])
+
+  F = free_group(2)
+  Q, _ = quo(F, [F[1]^2, F[2]^3, (F[1]*F[2])^2])
+  U = sub(Q, [Q[1]])[1]
+  H = group(U[1], Q[2])
+  @test order(H) == 6
+  @test H == Q
+end
