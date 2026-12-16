@@ -39,7 +39,9 @@ counterparts.
   In Macaulay2, `7/2` is the rational number ``\frac{7}{2}`` and `7//2`
   is the integer `3`.
   In Julia, `7/2` is the floating point number `3.5`, `7//2` is the
-  rational number ``\frac{7}{2}``, and integer division is `div(7, 2)`.
+  rational number ``\frac{7}{2}``, and integer division is `fld(7, 2)`,
+  which rounds towards ``-\infty`` like Macaulay2's `//`; `div` rounds
+  towards zero.
   Beware that `2^100` evaluates to `0`, see
   [Integers and rational numbers](@ref other_integers).
 
@@ -52,7 +54,7 @@ counterparts.
   those of `R`, as `R_0` and `gens R` do in Macaulay2.
   Every element knows its parent, that is, the algebraic structure it
   lives in (see [Every object has a parent](@ref)), and elements of
-  different rings cannot be mixed.
+  different rings usually cannot be mixed.
   ```jldoctest
   julia> R, (x, y) = polynomial_ring(QQ, [:x, :y]);
 
@@ -202,9 +204,9 @@ only needed if you want the basis itself, where Macaulay2 has `gens gb I`.
 | `I : J`, `saturate(I, J)` | `quotient(I, J)`, `saturation(I, J)` |
 | `intersect(I, J)`, `I + J`, `I * J` | `intersect(I, J)`, `I + J`, `I * J` |
 | `syz M` | `syzygy_generators(gens(I))` |
-| `res I` | `free_resolution(I)` |
-| `betti res I` | `betti_table(free_resolution(quo(grade(R)[1], I)[1]))` |
-| `hilbertSeries(R/I)` | `hilbert_series(quo(grade(R)[1], I)[1])` |
+| `res I` | `free_resolution(quo(R, I)[1])` |
+| `betti res I` | `minimal_betti_table(free_resolution(quo(S, I)[1]))` for `I` in a graded ring `S` |
+| `hilbertSeries(R/I)` | `hilbert_series(quo(S, I)[1])` for `I` in a graded ring `S` |
 | `jacobian f` | `jacobian_matrix(f)` |
 
 ### Matrices
@@ -238,4 +240,4 @@ OSCAR's `kernel(M)` is the left kernel unless `side = :right` is given.
 | `S #? x`, `H #? k` | `x in S`, `haskey(H, k)` |
 | `ZZ`, `QQ`, `GF 9`, `ZZ/7` | `ZZ`, `QQ`, `GF(9)`, `residue_ring(ZZ, 7)` |
 | `isPrime n`, `nextPrime n`, `factor n` | `is_prime(n)`, `next_prime(n)`, `factor(n)` |
-| `gcd(a, b)`, `lcm(a, b)`, `binomial(n, k)` | `gcd(a, b)`, `lcm(a, b)`, `binomial(n, k)` |
+| `gcd(a, b)`, `lcm(a, b)`, `binomial(n, k)` | `gcd(a, b)`, `lcm(a, b)`, `binomial(ZZ(n), ZZ(k))` |
