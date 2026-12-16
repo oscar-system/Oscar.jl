@@ -62,6 +62,10 @@ and lists common GP functions together with their OSCAR counterparts.
   does not determine the ring: elements of `ZZ/7` and of `ZZ/11` have
   the same type and different parents.
   `lift` maps an element of `ZZ/n` back to the integers.
+  GP combines values of different kinds freely: `Mod(3, 7) + x` is a
+  polynomial. OSCAR combines elements only if one parent maps naturally
+  into the other, for example `ZZ` into any ring, or the coefficient ring
+  into a polynomial ring; `Zn(3) + x` for `x` in `QQ[:x]` is an error.
 
 - **Real and complex numbers come from a field with a precision.**
   GP computes with a global real precision that `\p` changes, so
@@ -74,7 +78,10 @@ and lists common GP functions together with their OSCAR counterparts.
   All four compute with balls that carry rigorous error bounds,
   `sqrt(RealField()(2))` shows one.
   Exact alternatives are often preferable, such as `quadratic_field(2)`
-  or `algebraic_closure(QQ)`.
+  or `algebraic_closure(QQ)`. `CF = CalciumField()` contains algebraic
+  numbers and constants such as `const_pi(CF)` and `exp(CF(1))`, and
+  decides equality where it can, for example `sqrt(CF(2))^2 == 2` is
+  `true`.
 
 - **Number fields are objects, not `init` structures.**
   Instead of `nfinit` and `bnfinit`, which precompute data that later
