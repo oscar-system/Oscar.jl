@@ -130,7 +130,7 @@ is_bicoset(C::GroupCoset)
 ```
 
 ```@docs
-GroupDoubleCoset{T <: GAPGroup, S <: GAPGroupElem}
+GroupDoubleCoset
 group(C::GroupDoubleCoset)
 left_acting_group(C::GroupDoubleCoset)
 right_acting_group(C::GroupDoubleCoset)
