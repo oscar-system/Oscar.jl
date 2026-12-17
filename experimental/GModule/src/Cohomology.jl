@@ -175,7 +175,8 @@ end
 
 #elements on which an endomorphism of `V` is determined
 _test_elems(V) = gens(V)
-#maps on K^* are induced by field automorphisms, which `gens(K)` determines
+#assumes the action on K^* is by field automorphisms, which `gens(K)`
+#determines; it does not determine other maps, such as powering
 _test_elems(V::MultGrp{<:NumFieldElem}) = [V(x) for x in gens(V.data)]
 #no cheap test: the inducing automorphism is checked on the number field
 _test_elems(V::MultGrp{<:Oscar.Hecke.NumFieldOrderFractionalIdeal}) = elem_type(V)[]
