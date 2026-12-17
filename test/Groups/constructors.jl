@@ -295,7 +295,8 @@ end
     @test G == symmetric_group(4)
   end
 
-  for G in [permutation_group(p, r), permutation_group([r, p]), group(r, p), group([p, r])]
+  for G in [permutation_group(p, r), permutation_group([r, p]), group(r, p), group([p, r]),
+            permutation_group(view([p, r], 1:2)), group(view([p, r], 1:2))]
     @test degree(G) == 6
     @test order(G) == 8
   end
@@ -322,6 +323,15 @@ end
   H = group(gens(S)..., x)
   @test H isa MatGroup
   @test H == G
+  @test group(gens(G); check = false) == G
+
+  # matrices, matrix ring elements and matrix group elements mixed
+  F = base_ring(G)
+  for H in [group(matrix(x), gens(S)...), group(matrix_ring(F, 2)(matrix(x)), gens(S)...),
+            group(Union{MatElem, MatGroupElem}[matrix(x), gens(S)...]; check = false)]
+    @test H isa MatGroup
+    @test H == G
+  end
 
   @test_throws ArgumentError group(matrix(ZZ, [2 0; 0 1]))
   @test_throws ArgumentError group(mats[1], matrix(QQ, [0 1; 1 0]))
