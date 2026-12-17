@@ -165,7 +165,8 @@ so that we can add a proper OSCAR interface for it.
   Functions that return a subgroup, such as `sub`, `center`,
   `derived_subgroup`, `sylow_subgroup`, `stabilizer`, and `kernel`,
   return a tuple consisting of the subgroup and its embedding into the
-  given group, and `quo` returns the quotient group together with the
+  given group (`intersect(G, H)` returns embeddings into both groups),
+  and `quo` returns the quotient group together with the
   natural projection,
   see [Many constructors return more than one object](@ref).
 
@@ -296,7 +297,7 @@ does not make sense in Julia.
 | `FittingSubgroup(G)`, `FrattiniSubgroup(G)`, `Socle(G)` | `fitting_subgroup(G)`, `frattini_subgroup(G)`, `socle(G)` |
 | `Centralizer(G, x)`, `Normalizer(G, H)` | `centralizer(G, x)`, `normalizer(G, H)` |
 | `SylowSubgroup(G, p)` | `sylow_subgroup(G, p)` |
-| `Intersection(G, H)` | `intersect(G, H)[1]` |
+| `Intersection(G, H)` | `intersect(G, H)` |
 | `Index(G, H)` | `index(G, H)` |
 | `IsSubgroup(G, H)`, `IsNormal(G, H)` | `is_subset(H, G)`, `is_normal_subgroup(H, G)` |
 | `NormalSubgroups(G)`, `MaximalSubgroups(G)` | `normal_subgroups(G)`, `maximal_subgroups(G)` |
