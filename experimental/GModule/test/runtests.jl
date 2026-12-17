@@ -564,3 +564,9 @@ end
   H, _ = automorphism_group(PermGroup, number_field(AbsSimpleNumField, B))
   @test is_isomorphic(G, H)
 end
+
+@testset "Automorphism group of a group as a field" begin
+  # The field method must not catch a group argument.
+  err = @test_throws MethodError automorphism_group(PermGroup, symmetric_group(4))
+  @test err.value.f === automorphism_group
+end

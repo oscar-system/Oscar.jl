@@ -25,10 +25,8 @@ function _can_cache_aut(k)
   end
   return a
 end
-#not type restricted: used for number fields as well as
-#LocalFields
 #could be extended to allow more group types
-function Oscar.automorphism_group(::Type{T}, k) where T <: Oscar.GAPGroup
+function Oscar.automorphism_group(::Type{T}, k::Union{NumField, Hecke.LocalField, QadicField, PadicField}) where T <: Oscar.GAPGroup
   a = _can_cache_aut(k)
   if a !== nothing && haskey(a, (T, ))
     mG = a[(T, )]
