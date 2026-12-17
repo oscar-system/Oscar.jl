@@ -190,6 +190,8 @@ quadratic_form(f::MPolyRingElem{T}) where T <: FieldElem
 The following functions compute (Gram matrices of)
 sesquilinear and quadratic forms
 that are invariant under the given matrix group.
+The functions `preserved_quadratic_forms` and `preserved_sesquilinear_forms`
+use the GAP package `Forms` [Forms](@cite).
 
 ```@docs
 invariant_bilinear_forms(G::MatGroup{S,T}) where {S,T}

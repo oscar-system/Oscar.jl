@@ -62,7 +62,8 @@ Thus it makes sense to deal also with character tables *without* an
 explicit labeling of the columns of the table by conjugacy classes of a group.
 For example, the character tables shown in the
 Atlas of Finite Groups [CCNPW85](@cite) and from the
-Atlas of Brauer Characters [JLPW95](@cite) are available in OSCAR.
+Atlas of Brauer Characters [JLPW95](@cite) are available in OSCAR,
+via the GAP package `CTblLib` [CTblLib](@cite).
 Such character tables can be fetched with
 [`character_table(id::String, p::Int = 0)`](@ref) from the database,
 via their names.
