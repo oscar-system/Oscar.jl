@@ -251,6 +251,8 @@ end
   @test is_isomorphic(extension(FPGroup, c)[1], X)
 end
 
+# the `H_one_maps` assertion, which only runs at `:GroupCohomology` level 1;
+# `finally` restores the level even if the test throws
 @testset "Experimental.gmodule H^1 with assertions" begin
   M = gmodule(hilbert_class_field(quadratic_field(10)[1]))
   l = get_assertion_level(:GroupCohomology)
