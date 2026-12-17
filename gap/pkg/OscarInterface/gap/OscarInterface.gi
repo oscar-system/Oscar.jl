@@ -174,7 +174,9 @@ InstallMethod( IsHandledByNiceMonomorphism,
     [ "IsMatrixGroup and MayBeHandledByNiceMonomorphism and HasJuliaData" ],
     RankFilter( IsCyclotomicCollCollColl ), # above `IsCyclotomicMatrixGroup`
     function( G )
-    if Oscar.is_finite( JuliaData( G ) ) then
+    if not Oscar._has_reduction_to_finite_field( JuliaData( G ) ) then
+      TryNextMethod();
+    elif Oscar.is_finite( JuliaData( G ) ) then
       # The `is_finite` call already triggers the computation
       # of the reduction, without error in the case of an infinite group.
       # Make sure that the reduction really gets computed.
@@ -183,4 +185,19 @@ InstallMethod( IsHandledByNiceMonomorphism,
       return true;
     fi;
     return false;
+    end );
+
+# GAP's `IsomorphismPermGroup` method for `IsCyclotomicMatrixGroup`
+# ignores `MayBeHandledByNiceMonomorphism` and acts on vectors over the
+# cyclotomics, which did not finish in 5 minutes for a group of order 1470;
+# use the reduction instead.
+InstallMethod( IsomorphismPermGroup,
+    [ "IsMatrixGroup and MayBeHandledByNiceMonomorphism and HasJuliaData" ],
+    RankFilter( IsCyclotomicCollCollColl ) + 10, # above `IsCyclotomicMatrixGroup`
+    function( G )
+    if not Oscar._has_reduction_to_finite_field( JuliaData( G ) ) or
+       not IsHandledByNiceMonomorphism( G ) then
+      TryNextMethod();
+    fi;
+    return IsomorphismPermGroupForMatrixGroup( G );
     end );
