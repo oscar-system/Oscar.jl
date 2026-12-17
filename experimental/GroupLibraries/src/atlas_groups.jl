@@ -94,8 +94,8 @@ function _canonical_name(name::String)
   return entry === GAP.Globals.fail ? name : String(entry[1])
 end
 
-function _normalize_keys(::AtlasGroupsLibrary, names)
-  return sort!(unique!(String[_canonical_name(name) for name in names]))
+function _normalize_keys(L::AtlasGroupsLibrary, names)
+  return sort!(unique!(_key_type(L)[_canonical_name(name) for name in names]))
 end
 
 # `all_atlas_group_infos` translates the filters itself, when the selection
