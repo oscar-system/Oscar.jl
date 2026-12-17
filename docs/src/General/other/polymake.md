@@ -39,7 +39,7 @@ so that we can add a proper OSCAR interface for it.
 
 - `save($p, "file.poly");` and `load("file.poly")` are
   `save("file.mrdi", P)` and `load("file.mrdi")`,
-  see [Serialization](@ref).
+  see [Serialization](@ref serialization).
 
 ## Differences in semantics
 
