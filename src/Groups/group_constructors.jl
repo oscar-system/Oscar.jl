@@ -786,8 +786,9 @@ scope.
 The generators are given by names, the relations are expressions in them;
 each is one of
 - a word `w`, meaning the relation `w = 1`,
-- a relation `v = w`, where `1` denotes the identity,
-- a chain `u = v = w`, meaning `u = v` and `v = w`.
+- a relation `v = w` or `v == w`, where `1` denotes the identity,
+- a chain `u = v = w`, meaning `u = v` and `v = w`; here, too, `==` may
+  replace any `=`.
 
 Inside the relations, `[x, y]` denotes the commutator `comm(x, y)`
 $= x^{-1} y^{-1} x y$, and `[x, y, z]` the left-normed commutator
@@ -853,18 +854,25 @@ end
 
 _is_fp_group_bar(ex) = Meta.isexpr(ex, :call, 3) && ex.args[1] === :|
 
+# position of the leftmost operand of `ex`, or `nothing`
+function _fp_group_left_operand(ex)
+  Meta.isexpr(ex, :(=)) && return 1
+  Meta.isexpr(ex, :comparison) && return 1
+  Meta.isexpr(ex, :call) && length(ex.args) >= 2 && return 2
+  return nothing
+end
+
 function _has_fp_group_bar(ex)
   _is_fp_group_bar(ex) && return true
-  Meta.isexpr(ex, :(=)) && return _has_fp_group_bar(ex.args[1])
-  Meta.isexpr(ex, :call) && length(ex.args) >= 2 && return _has_fp_group_bar(ex.args[2])
-  return false
+  pos = _fp_group_left_operand(ex)
+  return pos !== nothing && _has_fp_group_bar(ex.args[pos])
 end
 
 # Return `ex` with its `x | w` replaced by `w`, and `x`.
 function _split_fp_group_bar(ex)
   _is_fp_group_bar(ex) && return ex.args[3], ex.args[2]
   ex = copy(ex)
-  pos = Meta.isexpr(ex, :(=)) ? 1 : 2
+  pos = _fp_group_left_operand(ex)
   ex.args[pos], x = _split_fp_group_bar(ex.args[pos])
   return ex, x
 end
@@ -878,25 +886,34 @@ end
 # Return an expression for the vector of relators that the relation `ex`
 # defines in the free group `F`.
 function _fp_group_macro_relators(F::Symbol, ex)
-  @req !Meta.isexpr(ex, :call) || ex.args[1] !== :(==) "relations are written `v = w`, not `v == w`: $ex"
-
-  # flatten `u = v = w`, whose right hand sides the parser wraps in blocks
-  terms = Any[]
-  while Meta.isexpr(ex, :(=))
-    push!(terms, ex.args[1])
-    ex = _strip_fp_group_block(ex.args[2])
-  end
-  push!(terms, ex)
+  terms = _fp_group_relation_sides(ex)
 
   # inside a term, `=` would silently rebind a generator
   for t in terms
-    @req !_fp_group_contains(x -> Meta.isexpr(x, :(=)), t) "`=` may only separate the sides of a relation, not occur inside `$t`"
+    @req !_fp_group_contains(_is_fp_group_eq, t) "`=` and `==` may only separate the sides of a relation, not occur inside `$t`"
     @req !_fp_group_contains(_is_fp_group_bar, t) "`|` may only separate the generators from the relations, not occur inside `$t`"
   end
 
-  words =[:($_fp_group_macro_word($F, $(_fp_group_commutators(t)), $(string(t)))) for t in terms]
+  words = [:($_fp_group_macro_word($F, $(_fp_group_commutators(t)), $(string(t)))) for t in terms]
   length(words) == 1 && return :([$(words[1])])
   return :([$((:($(*)($(words[k]), $inv($(words[k+1])))) for k in 1:length(words)-1)...)])
+end
+
+_is_fp_group_eq(ex) = Meta.isexpr(ex, (:(=), :comparison)) || (Meta.isexpr(ex, :call, 3) && ex.args[1] === :(==))
+
+# Flatten a chain `u = v == w` into its sides `[u, v, w]`. The parser wraps
+# the right hand side of `=` in a block, and turns `u == v == w` into one
+# `:comparison` expression.
+function _fp_group_relation_sides(ex)
+  ex = _strip_fp_group_block(ex)
+  _is_fp_group_eq(ex) || return Any[ex]
+  if Meta.isexpr(ex, :comparison)
+    @req all(==(:(==)), ex.args[2:2:end]) "the sides of a relation are separated by `=` or `==`: $ex"
+    sides = ex.args[1:2:end]
+  else
+    sides = ex.args[end-1:end]
+  end
+  return reduce(vcat, map(_fp_group_relation_sides, sides))
 end
 
 _fp_group_contains(pred, ex) = pred(ex) || (ex isa Expr && any(x -> _fp_group_contains(pred, x), ex.args))

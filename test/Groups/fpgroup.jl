@@ -101,6 +101,15 @@ end
   G = @fp_group(r, s | r^4 = s^2 = (r*s)^2 = 1)
   @test order(G) == 8
 
+  # `==` may replace `=`, also in chains and directly after `|`
+  rels = map(letters, relators(G))
+  G = @fp_group(r, s | r^4 == s^2 == (r*s)^2 == 1)
+  @test map(letters, relators(G)) == rels
+  G = @fp_group(r, s | r^4 == s^2 = (r*s)^2 == 1)
+  @test map(letters, relators(G)) == rels
+  G = @fp_group(r, s | r^4 == 1, s^2 == 1, (r*s)^2 == 1)
+  @test order(G) == 8
+
   # relations that evaluate to something other than a word
   @test_throws ArgumentError @fp_group(a, b | a^2 = 2)
   @test_throws ArgumentError @fp_group(a, b | a^2 = n)
@@ -112,7 +121,8 @@ end
              :(@fp_group(a, b | a^2, b | b^2)),
              :(@fp_group(a^2, b | b^2)),
              :(@fp_group(a, a | a^2)),
-             :(@fp_group(a, b | a^2 == b)),
+             :(@fp_group(a, b | (a == b)^2)),
+             :(@fp_group(a, b | a == b < a)),
              :(@fp_group(a, b | [a])),
              :(@fp_group(a, b | [a b])),
              :(@fp_group(a, b | a^2; b^2)),
