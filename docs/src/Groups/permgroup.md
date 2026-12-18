@@ -1,8 +1,32 @@
 # Permutation groups
 
-## Constructing permutation groups
+## Introduction
 
-Permutation groups can be defined as symmetric groups, alternating groups or their subgroups.
+A *permutation group* is a group of bijections of the set $\{1, \ldots, n\}$
+onto itself.
+In OSCAR, every permutation group has a *degree* $n$,
+see [`degree(x::PermGroup)`](@ref);
+its elements need not move all points in $\{1, \ldots, n\}$.
+
+Permutation groups in OSCAR have the type [`PermGroup`](@ref),
+their elements have the type [`PermGroupElem`](@ref).
+Subgroups of permutation groups are again of type `PermGroup`.
+
+Permutations are displayed as products of disjoint cycles, as in GAP.
+
+!!! note
+    The multiplication between permutations works from the left to the right.
+    So, if `x` and `y` are permutations and `n` is an integer,
+    then `(x*y)(n) = y(x(n))`, NOT `x(y(n))`.
+
+All operations, properties and attributes for general groups
+described in the previous sections are supported for permutation groups.
+The following sections describe those specific to permutation groups.
+
+## Basic Creation
+
+Permutation groups can be defined as symmetric groups, alternating groups
+or their subgroups.
 
 ```@docs
 symmetric_group
@@ -26,19 +50,51 @@ projective_special_unitary_group
 mathieu_group
 ```
 
-## Operations for permutation groups
+An explicit permutation can be built using the functions
+`perm`, `cperm`, or `@perm`.
 
-All operations, properties and attributes for general groups
-described in the previous sections are supported for permutation
-groups. In addition there are some specific to permutation groups.
+```@docs
+perm
+cperm
+@perm
+```
 
-In OSCAR, every permutation group has a degree `n`, that corresponds to the size of the set on which `G` acts.
+The function `Vector{T}` works in the opposite way with respect to `perm`:
+```@docs
+Vector(x::PermGroupElem, n::Int = x.parent.deg)
+```
+
+## Functions for elements of permutation groups
+
+```@docs
+sign(g::PermGroupElem)
+isodd(g::PermGroupElem)
+iseven(g::PermGroupElem)
+cycle_structure(g::PermGroupElem)
+cycles(g::PermGroupElem)
+```
+
+A permutation can be viewed as a function on the set `{1,...,n}`,
+hence it can be evaluated on integers.
+This works also if the argument is not in the range `1:n`;
+in such a case, the output coincides with the input.
+
+```jldoctest
+julia> x = cperm([1,2,3,4,5]);
+
+julia> x(2)
+3
+
+julia> x(6)
+6
+```
+
+## Functions for permutation groups
 
 ```@docs
 degree(x::PermGroup)
 smaller_degree_permutation_representation(G::PermGroup)
 ```
-
 
 The following functions deal with the natural action of a given permutation group $G$.
 ```@docs
@@ -61,48 +117,6 @@ is_natural_symmetric_group(G::GAPGroup)
 is_isomorphic_to_symmetric_group(G::GAPGroup)
 is_natural_alternating_group(G::GAPGroup)
 is_isomorphic_to_alternating_group(G::GAPGroup)
-```
-
-## Permutations
-
-Permutations in OSCAR are displayed as products of disjoint cycles, as in GAP. An explicit permutation can be built using the functions `perm`, `cperm`, or `@perm`.
-
-```@docs
-perm
-cperm
-@perm
-```
-
-The function `Vector{T}` works in the opposite way with respect to `perm`:
-```@docs
-Vector(x::PermGroupElem, n::Int = x.parent.deg)
-```
-
-## Operations on permutations
-
-```@docs
-sign(g::PermGroupElem)
-isodd(g::PermGroupElem)
-iseven(g::PermGroupElem)
-cycle_structure(g::PermGroupElem)
-cycles(g::PermGroupElem)
-```
-
-## Permutations as functions
-A permutation can be viewed as a function on the set `{1,...,n}`, hence it can be evaluated on integers.
-
-!!! note
-    The multiplication between permutations works from the left to the right. So, if `x` and `y` are permutations and `n` is an integer, then `(x*y)(n) = (y(x(n))`, NOT `x(y(n))`.
-    This works also if the argument is not in the range `1:n`; in such a case, the output coincides with the input.
-
-```jldoctest
-julia> x = cperm([1,2,3,4,5]);
-
-julia> x(2)
-3
-
-julia> x(6)
-6
 ```
 
 ## Moved points of permutations and permutation groups
