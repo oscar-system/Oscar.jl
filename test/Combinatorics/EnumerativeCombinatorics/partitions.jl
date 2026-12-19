@@ -167,6 +167,23 @@
     @test length(collect(partitions(T(1), 1, T[1], [1]))) == 1
     @test length(collect(partitions(T(100), 7, T[1, 2, 5, 10, 20, 50], [2, 2, 2, 2, 2, 2]))) == 1
 
+    # Issues from https://github.com/oscar-system/Oscar.jl/issues/6498
+    @test collect(partitions(T(24), 5, T[2, 3, 6, 8], [1, 3, 3, 1])) == [partition(T[6, 6, 6, 3, 3])]
+    @test collect(partitions(T(24), 4, T[1, 5, 7, 8], [1, 3, 2, 4])) == [partition(T[8, 8, 7, 1]), partition(T[7, 7, 5, 5])]
+    @test collect(partitions(T(20), 4, T[2, 8], [1, 1])) == Partition{T}[]
+    @test collect(partitions(T(27), 4, T[1, 5, 7, 8, 9], [1, 3, 2, 1, 1])) == [partition(T[9, 8, 5, 5]), partition(T[8, 7, 7, 5])]
+
+    # Compare with the partitions into k parts, filtered by values and multiplicities
+    @testset "Filtered partitions(n, k), v=$v" for v in (T[2, 8], T[1, 2, 3], T[2, 3, 6, 8], T[1, 5, 7, 8])
+      for n in 0:24, k in 0:6
+        Q = collect(partitions(T(n), k))
+        for mu in Iterators.product(fill(1:3, length(v))...)
+          fits(p) = all(x -> (i = findfirst(==(x), v); !isnothing(i) && count(==(x), p) <= mu[i]), p)
+          @test collect(partitions(T(n), k, v, collect(mu))) == filter(fits, Q)
+        end
+      end
+    end
+
     # Special cases
     @testset "Special cases n=$n, k=$k" for n in 0:20, k in 0:n+1
       P = @inferred collect(partitions(T(n), k, T[i for i in 1:n], [n for i in 1:n]))
@@ -199,8 +216,31 @@
 
     @test collect(partitions(0, Int[])) == [partition(Int[])]
     @test collect(partitions(1, Int[])) == Partition{Int}[]
+    @test collect(partitions(1, [2])) == Partition{Int}[]
     @test collect(partitions(0, Int[], Int[])) == [partition(Int[])]
     @test collect(partitions(1, Int[], Int[])) == Partition{Int}[]
+  end
+
+  # partitions(n, k, v, mu) for other integer types and values near typemax
+  @testset "partitions(n, k, v, mu) for unsigned, abstract and large integers" begin
+    @test collect(partitions(UInt(31), 3, UInt[1, 2, 6, 10, 15], [3, 2, 2, 2, 2])) == [partition(UInt[15, 15, 1]), partition(UInt[15, 10, 6])]
+    @test collect(partitions(UInt(31), 3, Integer[1, 2, 6, 10, 15], [3, 2, 2, 2, 2])) == [partition(Integer[15, 15, 1]), partition(Integer[15, 10, 6])]
+    @test collect(partitions(2big(typemax(Int)), 2, Integer[typemax(Int)], [2])) == [partition(Integer[typemax(Int), typemax(Int)])]
+    v = Union{Int8, UInt8}[Int8(1), UInt8(2)]
+    @test collect(partitions(Int8(3), 2, v, [1, 1])) == [partition(v[[2, 1]])]
+    @test collect(partitions(1, 1, [1], [big(1) << 100])) == [partition([1])]
+    @test collect(partitions(1, [1], [big(1) << 100])) == [partition([1])]
+    @test_throws ArgumentError partitions(1, 1, [1], [-big(1) << 100])
+    m = div(typemax(UInt), 2)
+    @test collect(partitions(typemax(UInt), [m, m + 1, m + 2], [1, 1, 1])) == [partition([m + 1, m])]
+    m = div(typemax(Int), 40)
+    @test collect(partitions(20m, 3, [4m, 6m, 8m, 13m, 16m], [3, 3, 2, 3, 1])) == [partition([8m, 8m, 4m]), partition([8m, 6m, 6m])]
+    for T in (Int, UInt)
+      m = div(typemax(T), 20)
+      @test collect(partitions(20m, 4, [4m, 6m, 8m, 13m], [3, 3, 2, 3])) == [partition([8m, 4m, 4m, 4m]), partition([6m, 6m, 4m, 4m])]
+      m = div(typemax(T), 2)
+      @test collect(partitions(typemax(T), 2, [m, m + 1, m + 2], [1, 1, 1])) == [partition([m + 1, m])]
+    end
   end
 
   ############################################################################
