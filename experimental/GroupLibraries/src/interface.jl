@@ -292,8 +292,8 @@ Creating the selection `S` computes nothing. Afterwards
 - `keys(S)` iterates over the identifiers of the groups,
 - `pairs(S)` iterates over the pairs `identifier => group`.
 
-`length` and `keys` construct groups only if the library cannot decide a
-filter from precomputed data.
+`length` and `keys` construct no groups if the primary key is the only filter.
+For other filters this depends on the library, see [Available libraries](@ref).
 
 # Examples
 ```jldoctest

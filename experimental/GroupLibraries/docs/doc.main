@@ -2,6 +2,15 @@
    "Group library interface" => [
       "introduction.md",
       "group_libraries.md",
+      "Libraries" => [
+         "small_groups.md",
+         "transitive_groups.md",
+         "primitive_groups.md",
+         "perfect_groups.md",
+         "class_number_groups.md",
+         "atlas_groups.md",
+         "character_tables.md",
+      ],
       "implementing.md",
    ],
 ]
