@@ -363,8 +363,26 @@ end
     @test_throws ArgumentError information(perfect_groups_library(), (60, 2))
     @test_throws ArgumentError information(small_groups_library(), (8, 6))
 
-    # the identifiers of the same group in the other libraries
+    # the book [HP89] omits some orders below 10^6 and is incomplete for others
+    P = perfect_groups_library()
+    @test references(information(P, 7200)) == ["PerfGrp", "HP89"]
+    @test references(information(P, 61440)) == ["PerfGrp", "Hul22"]
+    @test references(information(P, 962280)) == ["PerfGrp", "Hul22"]
+    @test references(information(P, 86016)) == ["PerfGrp", "HP89", "Hul22"]
+    @test references(information(P, 243000)) == ["PerfGrp", "HP89", "Hul22"]
+    @test references(information(P, 1008000)) == ["PerfGrp", "Hul22"]
+
+    # the publications for the single keys are those for the whole library
+    T = transitive_groups_library()
     C = groups_with_class_number_library()
+    for (L, refs, ks) in [
+      (T, Oscar._transitive_groups_references, 1:48),
+      (C, Oscar._groups_with_class_number_references, 1:14),
+    ]
+      @test issubset(reduce(vcat, refs.(ks)), references(information(L)))
+    end
+
+    # the identifiers of the same group in the other libraries
     @test occursin("small group (24, 12)", overview(information(C, identify(C, symmetric_group(4)))))
 
     # with a SmallGrp that describes how the groups of an order are arranged

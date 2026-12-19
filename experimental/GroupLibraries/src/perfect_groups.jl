@@ -67,8 +67,25 @@ end
 #
 ################################################################################
 
+# the orders below 10^6 for which [HP89] lists no groups or not all of them,
+# see the manual of PerfGrp and section 3 of [Hul22]
+const _PERFECT_GROUPS_ORDERS_MISSING_IN_HP89 = [
+  61440, 122880, 172032, 245760, 344064, 491520, 688128, 962280, 983040
+]
+const _PERFECT_GROUPS_ORDERS_INCOMPLETE_IN_HP89 = [
+  86016, 368640, 737280, # only the number of groups is given
+  243000, 450000, 729000, 871200, 878460, # some groups were found later
+]
+
 # the publications that determined the perfect groups of order `n`
-_perfect_groups_references(n::Int) = ["PerfGrp", n < 10^6 ? "HP89" : "Hul22"]
+function _perfect_groups_references(n::Int)
+  if n > 10^6 || n in _PERFECT_GROUPS_ORDERS_MISSING_IN_HP89
+    return ["PerfGrp", "Hul22"]
+  elseif n in _PERFECT_GROUPS_ORDERS_INCOMPLETE_IN_HP89
+    return ["PerfGrp", "HP89", "Hul22"]
+  end
+  return ["PerfGrp", "HP89"]
+end
 
 function information(::PerfectGroupsLibrary)
   lines = ["PerfGrp $(_gap_package_version("perfgrp")): order less than 2 * 10^6"]
