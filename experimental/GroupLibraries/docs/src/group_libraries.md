@@ -36,20 +36,32 @@ precomputed_filters
 
 ## Available libraries
 
-```@docs
-small_groups_library
-transitive_groups_library
-primitive_groups_library
-perfect_groups_library
-groups_with_class_number_library
-atlas_groups_library
-```
+Each library has a page about its contents, the numbering of its groups, the
+features it supports, and its origin.
 
-## Libraries of other objects
+| Library | Primary key | Identifier | Contents |
+|:---|:---|:---|:---|
+| [small groups](@ref "Library of small groups") | `order` | `(n, i)` | order at most 2000 except 1024, and many larger orders |
+| [transitive groups](@ref "Library of transitive groups") | `degree` | `(d, i)` | degree at most 47 except 32 |
+| [primitive groups](@ref "Library of primitive groups") | `degree` | `(d, i)` | degree at most 4095 |
+| [perfect groups](@ref "Library of perfect groups") | `order` | `(n, i)` | order less than ``2 \cdot 10^6`` |
+| [groups with given class number](@ref "Library of groups with given class number") | `number_of_conjugacy_classes` | `(k, i)` | at most 14 conjugacy classes |
+| [Atlas groups](@ref "Library of Atlas groups") | the name | dictionary | permutation and matrix representations of almost simple and related groups |
+| [character tables](@ref "Library of character tables") | none | name | ordinary character tables, among them those in the ATLAS of Finite Groups |
 
-The library of character tables has no primary key, and `find` requires no
-filter for it.
+The libraries support the following features.
+The last column lists the filters that are decided from precomputed data.
 
-```@docs
-character_table_library
-```
+| Library | `identify` | `has_groups` etc. | `information` | Precomputed filters |
+|:---|:---|:---|:---|:---|
+| small groups | most orders | yes | yes | `is_abelian`, `is_nilpotent`, `is_solvable`, `is_supersolvable`, for most orders |
+| transitive groups | yes | yes | yes | `order`, `transitivity`, `is_primitive` |
+| primitive groups | yes | yes | yes | `order`, `transitivity`, `is_simple`, `is_solvable` |
+| perfect groups | yes | yes | yes | none |
+| groups with given class number | yes | yes | yes | `order` |
+| Atlas groups | no | yes | no | all that the library evaluates |
+| character tables | only tables from the library | no | no | most that the library evaluates |
+
+The data of all libraries come from GAP packages.
+Publications that use them should cite the package and the references given on
+the page of the library; [`references`](@ref) returns their keys.

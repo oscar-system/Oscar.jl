@@ -33,8 +33,11 @@ transitive_group_identification
 ## Primitive permutation groups of small degree
 
 The functions in this section are wrappers for the GAP library of
-primitive permutation groups up to degree 8191,
+primitive permutation groups up to degree 4095,
 via the GAP package `PrimGrp` [PrimGrp](@cite).
+(The groups of degrees 4096 to 8191 are currently not automatically
+available in OSCAR,
+one has to install additional data in order to access them.)
 See the documentation of this package for more information about
 the source of the data.
 
@@ -126,8 +129,11 @@ small_group_identification
 ## Groups with a small number of conjugacy classes
 
 The functions in this section are wrappers for the GAP library of
-groups with up to 20 conjugacy classes,
+groups with up to 14 conjugacy classes,
 via the GAP package `SmallClassNr` [SmallClassNr](@cite).
+(The package also contains the groups with 15 to 20 conjugacy classes.
+This classification has not been refereed yet and is therefore not
+available in OSCAR.)
 See the documentation of this package for more information about
 the source of the data.
 
