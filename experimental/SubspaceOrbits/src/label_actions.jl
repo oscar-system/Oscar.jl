@@ -2,9 +2,16 @@
 #
 #  Label actions: the action of a matrix on labels
 #
-#  A label action maps a label to the label of the image of that subspace
-#  under one of a fixed list of matrices.  Each row of a basis matrix is one
-#  machine word, split into d fields of b bits, field j-1 holding column j.
+#  The label of a k-dimensional subspace U of F_p^d is an integer in 1:D,
+#  where D is the number of these subspaces: the position of the basis
+#  matrix of U in reduced row echelon form in the enumeration of all such
+#  matrices that `labels.jl` defines.  The pivot columns of that matrix are
+#  the definition set of U, its other entries to the right of a pivot are
+#  free.
+#
+#  A label action maps the label of U to the label of U * g, for each g in
+#  a fixed list of matrices.  Each row of a basis matrix is one machine
+#  word, split into d fields of b bits, field j-1 holding column j.
 #
 #  The non-pivot columns of a definition set fall into k+1 runs: run r
 #  consists of the columns between the r-th and the (r+1)-th pivot.  Deleting
@@ -20,8 +27,11 @@
 
 abstract type LabelAction end
 
-# Shifts by 0 <= n < (number of bits of x).  The generic `<<` and `>>` also
-# handle negative and too large n, which costs more than the shift itself.
+# Shifts by 0 <= n < (number of bits of T).  `<<` and `>>` are defined for
+# every n: a negative `Int` shifts the other way, and from the number of
+# bits of T on the result is 0.  For an `Int` that takes two shifts, three
+# comparisons and three selects, and for an unsigned n still a comparison
+# and a select; with the masked n only the shift is left.
 @inline shl(x::T, n::Int) where {T<:Unsigned} = x << ((n % UInt) & (8 * sizeof(T) - 1))
 @inline shr(x::T, n::Int) where {T<:Unsigned} = x >> ((n % UInt) & (8 * sizeof(T) - 1))
 

@@ -26,23 +26,19 @@ struct SubspaceAction{GT<:MatGroup,K<:LabelAction}
   extra::Vector{GapObj}
 end
 
-entry_to_int(x::FinFieldElem) = Int(_ffe_to_int(x))
-entry_to_int(x::AbstractAlgebra.GFElem) = Int(lift(x))
-
+# The entries of a matrix over a prime field as integers in 0:p-1.  These
+# matrices only serve to set up a label action and to convert results.
 function int_matrix(M::MatElem)
-  return Int[entry_to_int(M[i, j]) for i in 1:nrows(M), j in 1:ncols(M)]
+  return Int[Int(_ffe_to_int(M[i, j])) for i in 1:nrows(M), j in 1:ncols(M)]
 end
 
-# OSCAR has no isomorphism to GAP for the prime fields of AbstractAlgebra,
-# so nothing can be asked of GAP about matrix groups over them.
-gap_knows(F::Field) = !(F isa AbstractAlgebra.GFField)
-
-# The prime p for a group over F_p.
+# The characteristic p of the field of G, which must be the prime field.
 function field_prime(G::MatGroup)
-  q = order(base_ring(G))
-  @req is_prime(q) "the group must be defined over a prime field"
-  @req q < PACKED_MAX_PRIME "the field must have fewer than $PACKED_MAX_PRIME elements"
-  return Int(q)
+  F = base_ring(G)
+  p = characteristic(F)
+  @req order(F) == p "the group must be defined over a prime field"
+  @req p < PACKED_MAX_PRIME "the field must have fewer than $PACKED_MAX_PRIME elements"
+  return Int(p)
 end
 
 # GAP computes with G via its action on vectors, which is feasible only up
@@ -71,26 +67,34 @@ function SubspaceAction(G::MatGroup, k::Int; stabilizers::Bool,
   given = [g for g in unique(gens(G)) if !is_one(g)]
   acting = [matrix(g) for g in given]
   few_vectors = ZZ(p)^d <= MAX_VECTORS_FOR_GROUP_THEORY
-  with_gap = few_vectors && gap_knows(base_ring(G))
   if stabilizers
-    # they need the order of G, and membership tests in G
+    # stabilizers need the order of G, and membership tests in G
     @req few_vectors "stabilizers need at most $MAX_VECTORS_FOR_GROUP_THEORY vectors in F^d"
-    @req with_gap "stabilizers need a field as created by `GF`"
   end
-  # with the radical about one image per subspace, without it one per generator
+
+  # An image is the label of U * g for a subspace U and a matrix g.  The
+  # orbits take one image per subspace and given generator; with the
+  # solvable radical they take about one image per subspace.
   images_saved = (length(given) - 1) * C.D
-  if with_gap && (stabilizers || images_saved >= min_images_saved)
-    extra = GapObj[GapObj(g) for g in given]
+  if few_vectors && (stabilizers || images_saved >= min_images_saved)
+    # N is the largest solvable normal subgroup of G.  Its orbits are
+    # computed along a polycyclic generating sequence g_1, ..., g_n: every
+    # <g_i, ..., g_n> is normal in <g_{i-1}, ..., g_n>, with a quotient of
+    # prime order relorders[i-1].
     N = is_solvable(G) ? G : solvable_radical(G)[1]
     gap_pcgs = GAPWrap.Pcgs(GapObj(N))
     pcgs = GapObj[gap_pcgs[i] for i in 1:length(gap_pcgs)]
     relorders = Vector{Int}(GAPWrap.RelativeOrders(gap_pcgs))
     order_N = order(N)
+
+    # The elements of `extra` generate G together with N; they are applied
+    # to whole orbits of N, so there should be few of them.
     if order_N == order(G)
-      empty!(extra)
-    elseif length(extra) > 2
-      # the work is proportional to the number of generators
+      extra = GapObj[]
+    elseif length(given) > 2
       extra = GapObj[GapObj(g) for g in small_generating_set(G)]
+    else
+      extra = GapObj[GapObj(g) for g in given]
     end
     acting = [matrix(MatGroupElem(G, g)) for g in vcat(pcgs, extra)]
   end
@@ -102,8 +106,10 @@ function SubspaceAction(G::MatGroup, k::Int; stabilizers::Bool,
   return SubspaceAction(G, k, dual, action, pcgs, relorders, order_N, extra)
 end
 
-# The subspace with the given label.
-function subspace(A::SubspaceAction, V, lab::Int)
+# Return the k-dimensional subspace of V = F_p^d with label `lab`.  Labels
+# belong to the action `A`: if that runs on the dual side, `lab` is the
+# label of the orthogonal complement of the subspace.
+function subspace(A::SubspaceAction, V::AbstractAlgebra.Generic.FreeModule, lab::Int)
   C = A.action.codec
   M = label_to_matrix(C, lab)
   if A.dual
@@ -119,8 +125,15 @@ end
 #
 ################################################################################
 
-# The element u of N mapping the first point of the orbit to the point at
-# 0-based position q of its U_{i+1}-orbit, see `orbits.jl`.
+# In the following, N is the solvable normal subgroup of A.G with the
+# polycyclic generating sequence g_1, ..., g_n = A.pcgs, U_i is its subgroup
+# <g_i, ..., g_n>, and h_1, ..., h_m = A.extra generate A.G together with N.
+# The points are labels, pt is the first point `state.rep` of the orbit in
+# `state`, and that orbit is the union of blocks, the N-orbits, numbered from
+# 0 in the order in which they were found.  See the top of `orbits.jl`.
+
+# Return the element u of U_{i+1} that maps pt to the point at 0-based
+# position q of the U_{i+1}-orbit of pt; for i = 0 that is all of block 0.
 function transversal_element(A::SubspaceAction, state::LabelOrbit, i::Int, q::Int)
   n = length(A.pcgs)
   exps = zeros(Int, n)
@@ -137,7 +150,7 @@ function transversal_element(A::SubspaceAction, state::LabelOrbit, i::Int, q::In
   return u
 end
 
-# Generators of the stabilizer in N of the first point of the orbit.  If
+# Return generators of the stabilizer of pt in N.  If
 # the blocks under U_{i+1} close up after f < (relative order of g_i) steps,
 # then pt * g_i^f = pt * u for some u in U_{i+1}, and g_i^f * u^-1 together
 # with the stabilizer in U_{i+1} generates the stabilizer in U_i.
@@ -147,21 +160,18 @@ function stabilizer_generators_pc(A::SubspaceAction, state::LabelOrbit)
     q = state.closures[i]
     q < 0 && continue
     u = transversal_element(A, state, i, q)
-    push!(res, A.pcgs[i]^state.factors[i] * GAPWrap.Inverse(u))
+    push!(res, A.pcgs[i]^state.factors[i] / u)
   end
   return res
 end
 
-# The product of the h_j on the path from block 0 to block c.
+# Return the product of the h_j on the path from block 0 to block c in the
+# tree of the search over blocks; it maps block 0 to block c.
 function block_element(A::SubspaceAction, state::LabelOrbit, c::Int)
-  path = Int[]
+  t = GAPWrap.One(GapObj(A.G))::GapObj
   while c > 0
     c, j = state.parents[c]
-    push!(path, j)
-  end
-  t = GAPWrap.One(GapObj(A.G))::GapObj
-  for j in Iterators.reverse(path)
-    t = t * A.extra[j]
+    t = A.extra[j] * t
   end
   return t
 end
@@ -170,21 +180,20 @@ end
 # above it edges are drawn at random with repetition.
 const MAX_SHUFFLED_EDGES = 2^20
 
-# Extend `gens`, generators of the stabilizer in N of the first point, to
-# generators of its stabilizer in G, which has order `target`.
+# Return the stabilizer of pt in A.G, which has order `target`, given its
+# subgroup H, the stabilizer of pt in N.
 #
-# An edge (b, j) of the search over blocks maps the first point pt of the
-# orbit, via the first point of block b, to position q of some block c; if
-# that is not how block c was found, then t_b * h_j * t_c^-1 * u_q^-1 is a
-# Schreier generator of the stabilizer.  Schreier generators of random
-# edges are added until the order is reached.
+# An edge (b, j) of the search over blocks maps pt, via the first point of
+# block b, to position q of some block c; if that is not how block c was
+# found, then t_b * h_j * t_c^-1 * u_q^-1 is a Schreier generator of the
+# stabilizer, where t_b is `block_element` and u_q is `transversal_element`.
+# The Schreier generators of all edges generate the stabilizer together
+# with H; those of random edges are added to H until its order is `target`.
 #
-# The group they generate is built in the image of the nice monomorphism
-# of G, a permutation group, where adding a generator extends the
-# stabilizer chain instead of computing a new one.
-function extend_stabilizer!(gens::Vector{GapObj}, A::SubspaceAction,
-                            state::LabelOrbit, target::ZZRingElem,
-                            max_shuffled_edges::Int)
+# With at most `max_shuffled_edges` edges, all of them are gone through in
+# random order; with more, edges are drawn at random with repetition.
+function extend_stabilizer(H::MatGroup, A::SubspaceAction, state::LabelOrbit,
+                           target::ZZRingElem, max_shuffled_edges::Int)
   G = A.G
   K = A.action
   npc = length(A.pcgs)
@@ -201,41 +210,45 @@ function extend_stabilizer!(gens::Vector{GapObj}, A::SubspaceAction,
   rng = Random.Xoshiro(state.rep)
   shuffled = nedges <= max_shuffled_edges ? Random.randperm(rng, nedges) : Int[]
   next = 0
-  nice = GAPWrap.NiceMonomorphism(GapObj(G))
-  images = GapObj([GAPWrap.Image(nice, g) for g in gens])
-  H = GAPWrap.SubgroupNC(GAPWrap.Image(nice), images)
-  while ZZ(GAPWrap.Size(H)) != target
+  while order(H) != target
     next += 1
     e = isempty(shuffled) ? rand(rng, 1:nedges) : shuffled[next]
     is_tree_edge[e] && continue
     b, j = divrem(e - 1, m)
     j += 1
 
+    # A linear search: an index would take as much memory as the orbit, and
+    # few edges are needed, about 4 per orbit for the groups of #5993.
     y = image(K, npc + j, Int(orbit[b * len0 + 1])) % eltype(orbit)
     c, q = divrem(findfirst(==(y), orbit)::Int - 1, len0)
-    s = block_element(A, state, b) * A.extra[j] *
-        GAPWrap.Inverse(transversal_element(A, state, 0, q) * block_element(A, state, c))
-    t = GAPWrap.Image(nice, s)
-    t in H && continue
-    push!(gens, s)
-    H = GAPWrap.ClosureGroup(H, t)
-    @vprintln :SubspaceOrbits 2 "  $(length(gens)) generators, index $(divexact(target, ZZ(GAPWrap.Size(H))))"
+    s = block_element(A, state, b) * A.extra[j] /
+        (transversal_element(A, state, 0, q) * block_element(A, state, c))
+    MatGroupElem(G, s) in H && continue
+
+    # unlike a new subgroup, the closure extends the stabilizer chain of H
+    H = _as_subgroup_bare(G, GAPWrap.ClosureGroup(GapObj(H), s))
+    @vprintln :SubspaceOrbits 2 "  $(ngens(H)) generators, index $(divexact(target, order(H)))"
   end
-  return gens
+  return H
 end
 
+# Return the stabilizer of pt in A.G, for the orbit in `state` as left by
+# `label_orbits` with `track = true`.  See `extend_stabilizer` for
+# `max_shuffled_edges`.
 function point_stabilizer(A::SubspaceAction, state::LabelOrbit;
                           max_shuffled_edges::Int=MAX_SHUFFLED_EDGES)
   G = A.G
   state.length == 1 && return G
 
   gens = stabilizer_generators_pc(A, state)
+  H = sub(G, elem_type(G)[MatGroupElem(G, g) for g in gens]; check=false)[1]
   target = divexact(order(G), state.length)
   @vprintln :SubspaceOrbits 1 "orbit of label $(state.rep): length $(state.length), $(div(state.length, state.block_length)) blocks"
   if target != divexact(A.order_N, state.block_length)
-    extend_stabilizer!(gens, A, state, target, max_shuffled_edges)
+    return extend_stabilizer(H, A, state, target, max_shuffled_edges)
   end
-  H = sub(G, elem_type(G)[MatGroupElem(G, g) for g in gens]; check=false)[1]
+
+  # H is the whole stabilizer; this spares GAP computing its order
   set_order(H, target)
   return H
 end
@@ -305,7 +318,6 @@ from the right.
 The field `F` must be a prime field with fewer than $2^{16}$ elements,
 and `F^d` must have at most $2^{36}$ subspaces of dimension `k`
 and, unless `k` is `0` or `d`, at most $2^{24}$ vectors.
-The field must be one that GAP can be asked about, as created by `GF`.
 
 The result is of the same form as that of
 `orbit_representatives_and_stabilizers`, with possibly different

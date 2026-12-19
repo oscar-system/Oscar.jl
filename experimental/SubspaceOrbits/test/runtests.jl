@@ -176,12 +176,6 @@
     @test [n for (U, n) in res] == [65522]
     @test_throws ArgumentError subspace_orbit_representatives_and_stabilizers(GL(2, GF(4099)), 1)
 
-    # a prime field that GAP cannot be asked about
-    F = Oscar.AbstractAlgebra.GF(3)
-    G = matrix_group([matrix(F, [0 1; 1 0])])
-    @test sort([n for (U, n) in subspace_orbit_representatives_and_lengths(G, 1)]) == [1, 1, 2]
-    @test_throws ArgumentError subspace_orbit_representatives_and_stabilizers(G, 1)
-
     # too many subspaces are rejected without counting them
     err = @test_throws ArgumentError SO.LabelCodec(2, 2000, 1000)
     @test length(err.value.msg) < 100

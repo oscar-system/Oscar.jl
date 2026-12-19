@@ -55,5 +55,5 @@ Not done:
   recog may become a way to get these without the action on vectors.
 - For a group whose orbits consist of many blocks, stabilizers are generated
   by Schreier generators of random edges until the known order is reached.
-  Each of them needs a scan of the orbit and a membership test in a
-  permutation group, and their number is not bounded in advance.
+  Each of them needs a scan of the orbit and a membership test in the
+  stabilizer found so far, and their number is not bounded in advance.

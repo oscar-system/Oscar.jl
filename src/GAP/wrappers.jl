@@ -342,7 +342,6 @@ GAP.@wrap NamesOfFusionSources(x::GapObj)::GapObj
 GAP.@wrap NaturalHomomorphismByNormalSubgroupNC(x::GapObj, y::GapObj)::GapObj
 GAP.@wrap NextIterator(x::GapObj)::Any
 GAP.@wrap NiceGens(x::GapObj)::GapObj
-GAP.@wrap NiceMonomorphism(x::GapObj)::GapObj
 GAP.@wrap NormalClosure(x::GapObj, y::GapObj)::GapObj
 GAP.@wrap Normalizer(x::GapObj, y::GapObj)::GapObj
 GAP.@wrap NormalSubgroupClasses(x::GapObj, y::GAP.Obj)::GapObj
