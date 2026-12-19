@@ -1,46 +1,46 @@
-@testset "all_od_infos" begin
+@testset "all_orthogonal_discriminant_infos" begin
   iob = IOBuffer()
-  show_OD_info("G2(3)", iob)
+  show_orthogonal_discriminant_info("G2(3)", iob)
   str1 = String(take!(iob))
 
-  all_entries = all_od_infos();
+  all_entries = all_orthogonal_discriminant_infos();
   @test all_entries isa Vector
 
-  show_OD_info("G2(3)", iob)
+  show_orthogonal_discriminant_info("G2(3)", iob)
   str2 = String(take!(iob))
   @test str1 == str2
 
-  @test length(all_entries) == length(all_od_infos(is_simple)) +
-                               length(all_od_infos(! is_simple))
-  @test length(all_entries) == length(all_od_infos(is_sporadic_simple)) +
-                               length(all_od_infos(! is_sporadic_simple))
-  @test length(all_od_infos(is_sporadic_simple, is_simple)) ==
-                               length(all_od_infos(is_sporadic_simple))
-  @test length(all_od_infos(is_sporadic_simple, ! is_simple)) == 0
-  A5_entries = all_od_infos(identifier => "A5")
+  @test length(all_entries) == length(all_orthogonal_discriminant_infos(is_simple)) +
+                               length(all_orthogonal_discriminant_infos(! is_simple))
+  @test length(all_entries) == length(all_orthogonal_discriminant_infos(is_sporadic_simple)) +
+                               length(all_orthogonal_discriminant_infos(! is_sporadic_simple))
+  @test length(all_orthogonal_discriminant_infos(is_sporadic_simple, is_simple)) ==
+                               length(all_orthogonal_discriminant_infos(is_sporadic_simple))
+  @test length(all_orthogonal_discriminant_infos(is_sporadic_simple, ! is_simple)) == 0
+  A5_entries = all_orthogonal_discriminant_infos(identifier => "A5")
   @test length(A5_entries) == 3
-  @test length(all_od_infos(identifier => ["A5", "A6"])) ==
+  @test length(all_orthogonal_discriminant_infos(identifier => ["A5", "A6"])) ==
         length(A5_entries) +
-        length(all_od_infos(identifier => "A6"))
-  A_entries = all_od_infos(identifier => x -> x[1] == 'A')
+        length(all_orthogonal_discriminant_infos(identifier => "A6"))
+  A_entries = all_orthogonal_discriminant_infos(identifier => x -> x[1] == 'A')
   @test A5_entries == A_entries[1:3]
-  @test A5_entries == all_od_infos(is_simple, identifier => "A5")
-  @test all_od_infos(identifier => ["A5", "A6"], characteristic => [3, 5]) ==
-        all_od_infos(identifier => ["A5", "A6"], characteristic => isodd)
-  @test all_od_infos(characteristic => [0, 2]) ==
-        all_od_infos(characteristic => iseven)
-  @test length(all_od_infos(dim => isodd)) == 0
+  @test A5_entries == all_orthogonal_discriminant_infos(is_simple, identifier => "A5")
+  @test all_orthogonal_discriminant_infos(identifier => ["A5", "A6"], characteristic => [3, 5]) ==
+        all_orthogonal_discriminant_infos(identifier => ["A5", "A6"], characteristic => isodd)
+  @test all_orthogonal_discriminant_infos(characteristic => [0, 2]) ==
+        all_orthogonal_discriminant_infos(characteristic => iseven)
+  @test length(all_orthogonal_discriminant_infos(dim => isodd)) == 0
   A_dims = collect(Set([parse(Int, filter(isdigit, x[:charname])) for x in A_entries]))
-  @test all_od_infos(identifier => x -> x[1] == 'A', dim => A_dims) == A_entries
-  Oplusminus = all_od_infos(orthogonal_discriminant => ["O+", "O-"]);
-  @test length(all_od_infos(orthogonal_discriminant => "O+")) +
-        length(all_od_infos(orthogonal_discriminant => "O-")) ==
+  @test all_orthogonal_discriminant_infos(identifier => x -> x[1] == 'A', dim => A_dims) == A_entries
+  Oplusminus = all_orthogonal_discriminant_infos(orthogonal_discriminant => ["O+", "O-"]);
+  @test length(all_orthogonal_discriminant_infos(orthogonal_discriminant => "O+")) +
+        length(all_orthogonal_discriminant_infos(orthogonal_discriminant => "O-")) ==
         length(Oplusminus)
-  @test length(Oplusminus) <= length(all_od_infos(characteristic => is_positive))
-  deg_1 = all_od_infos(degree => 1);
-  deg_other = all_od_infos(degree => (x -> x > 1));
+  @test length(Oplusminus) <= length(all_orthogonal_discriminant_infos(characteristic => is_positive))
+  deg_1 = all_orthogonal_discriminant_infos(degree => 1);
+  deg_other = all_orthogonal_discriminant_infos(degree => (x -> x > 1));
   @test length(all_entries) == length(deg_1) + length(deg_other)
-  @test deg_1 == all_od_infos(degree => [1]);
+  @test deg_1 == all_orthogonal_discriminant_infos(degree => [1]);
 end
 
 @testset "orthogonal_discriminant(s)" begin
@@ -78,12 +78,12 @@ Oscar.@_AuxDocTest "show and print character tables", (fix = false),
 raw"""
 a table with irrational ODs
 
-```jldoctest show_with_ODs.test
+```jldoctest show_with_orthogonal_discriminants.test
 julia> using Oscar
 
 julia> t = character_table("L2(11)");
 
-julia> Oscar.show_with_ODs(t, stdout)
+julia> Oscar.show_with_orthogonal_discriminants(t, stdout)
 L2(11)
 
                 2  2  2  1  .  .  1   .   .
@@ -114,10 +114,10 @@ B = z_11^9 + z_11^5 + z_11^4 + z_11^3 + z_11
 
 a table with unknown ODs (outside the scope of the database)
 
-```jldoctest show_with_ODs.test
+```jldoctest show_with_orthogonal_discriminants.test
 julia> t = character_table("D8");
 
-julia> Oscar.show_with_ODs(t, stdout)
+julia> Oscar.show_with_orthogonal_discriminants(t, stdout)
 D8
 
           2  3  3  2  2  2
@@ -136,24 +136,24 @@ X_5 1  ?  +  2 -2  .  .  .
 @testset "compute via the Atlas of Group Representations" begin
 #TODO: How can we test functions that need web access?
 #  # Check equality of positive results in small cases.
-#  l = all_od_infos(comment_matches => "AGR", dim => 1:8);
+#  l = all_orthogonal_discriminant_infos(comment_matches => "AGR", dim => 1:8);
 #  for entry in l
 #    chi = Oscar.character_of_entry(entry)
-#    comp = Oscar.od_from_atlas_group(chi)
+#    comp = Oscar.orthogonal_discriminant_from_atlas_group(chi)
 #    @test comp == (true, entry[:valuestring])
 #  end
 #
 #  # Check negative results.
 #  t = character_table("L2(17)")
 #  chi = t[10]
-#  @test Oscar.od_from_atlas_group(chi) == (false, "")
+#  @test Oscar.orthogonal_discriminant_from_atlas_group(chi) == (false, "")
 #  t = character_table("L2(13)", 3)
 #  chi = t[4]
-#  @test Oscar.od_from_atlas_group(chi) == (false, "")
+#  @test Oscar.orthogonal_discriminant_from_atlas_group(chi) == (false, "")
 end
 
 @testset "dimensions and Gram determinants of Specht modules" begin
-  @test [dimension_specht_module(p) for p in partitions(5)] ==
+  @test [dim_of_specht_module(p) for p in partitions(5)] ==
         [1, 4, 5, 6, 5, 4, 1]
   @test [gram_determinant_specht_module(p) for p in partitions(5)] ==
         [[],
@@ -179,54 +179,54 @@ end
 
   @test_throws ArgumentError f(5, 2, 1)
 
-  for entry in all_od_infos(comment_matches => "order")
+  for entry in all_orthogonal_discriminant_infos(comment_matches => "order")
     chi = Oscar.character_of_entry(entry)
-    @test Oscar.od_from_order(chi) == (true, entry[:valuestring])
+    @test Oscar.orthogonal_discriminant_from_order(chi) == (true, entry[:valuestring])
   end
-  for entry in all_od_infos(identifier => "A8")
+  for entry in all_orthogonal_discriminant_infos(identifier => "A8")
     if ! comment_matches(entry, "order")
       chi = Oscar.character_of_entry(entry)
-      @test Oscar.od_from_order(chi) == (false, "")
+      @test Oscar.orthogonal_discriminant_from_order(chi) == (false, "")
     end
   end
 end
 
 @testset "eigenvalues" begin
-  for entry in all_od_infos(comment_matches => "ev")
+  for entry in all_orthogonal_discriminant_infos(comment_matches => "ev")
     chi = Oscar.character_of_entry(entry)
-    @test Oscar.od_from_eigenvalues(chi) == (true, entry[:valuestring])
+    @test Oscar.orthogonal_discriminant_from_eigenvalues(chi) == (true, entry[:valuestring])
   end
-  for entry in all_od_infos(identifier => "A8")
+  for entry in all_orthogonal_discriminant_infos(identifier => "A8")
     if ! comment_matches(entry, "ev")
       chi = Oscar.character_of_entry(entry)
-      @test Oscar.od_from_eigenvalues(chi) == (false, "")
+      @test Oscar.orthogonal_discriminant_from_eigenvalues(chi) == (false, "")
     end
   end
 end
 
 @testset "Specht modules" begin
-  for entry in all_od_infos(comment_matches => "specht")
+  for entry in all_orthogonal_discriminant_infos(comment_matches => "specht")
     chi = Oscar.character_of_entry(entry)
-    @test Oscar.od_for_specht_module(chi) == (true, entry[:valuestring])
+    @test Oscar.orthogonal_discriminant_for_specht_module(chi) == (true, entry[:valuestring])
   end
-  for entry in all_od_infos(identifier => "A8")
+  for entry in all_orthogonal_discriminant_infos(identifier => "A8")
     if ! comment_matches(entry, "specht")
       chi = Oscar.character_of_entry(entry)
-      @test Oscar.od_for_specht_module(chi) == (false, "")
+      @test Oscar.orthogonal_discriminant_for_specht_module(chi) == (false, "")
     end
   end
 end
 
 @testset "p-groups" begin
   rx = r"syl\((?<p>\d+)\)"
-  info = all_od_infos(characteristic => 0,
+  info = all_orthogonal_discriminant_infos(characteristic => 0,
                  comment_matches => (x -> any(startswith("syl"), x)))
   for entry in info[1:100]
     chi = Oscar.character_of_entry(entry)
     c = filter(startswith("syl"), entry[:comment])
     for e in c
       p = parse(Int, match(rx, e)[:p])
-      (flag, valstring) = Oscar.od_from_p_subgroup(chi, p)
+      (flag, valstring) = Oscar.orthogonal_discriminant_from_p_subgroup(chi, p)
       @test flag
       @test valstring == entry[:valuestring]
     end

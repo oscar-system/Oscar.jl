@@ -278,7 +278,7 @@ export all_character_table_names
 export all_cohomologies
 export all_groups_with_class_number
 export all_neighbors
-export all_od_infos
+export all_orthogonal_discriminant_infos
 export all_perfect_groups
 export all_primitive_groups
 export all_small_groups
@@ -565,8 +565,8 @@ export diameter
 export dicyclic_group
 export dihedral_group
 export dim
+export dim_of_specht_module
 export dim_of_torusfactor
-export dimension_specht_module
 export direct_product
 export direct_sum
 export direct_sum_components
@@ -1718,7 +1718,7 @@ export shortest_path_dijkstra
 export show_atlas_info
 export show_morphism
 export show_morphism_as_map
-export show_OD_info
+export show_orthogonal_discriminant_info
 export show_subquo
 export signed_incidence_matrix
 export signed_permutahedron

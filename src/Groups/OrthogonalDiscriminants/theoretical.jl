@@ -3,7 +3,7 @@
 
 
 @doc raw"""
-    od_from_order(chi::GAPGroupClassFunction)
+    orthogonal_discriminant_from_order(chi::GAPGroupClassFunction)
 
 Return `(flag, val)` where `flag` is `true` if the order of the group
 of `chi` divides only one of the orders of the two orthogonal groups
@@ -15,14 +15,14 @@ In this case, `val` is `"O+"` or `"O-"`.
 ```jldoctest
 julia> t = character_table("L3(2)");
 
-julia> Oscar.od_from_order(mod(t, 3)[4])
+julia> Oscar.orthogonal_discriminant_from_order(mod(t, 3)[4])
 (true, "O-")
 
-julia> Oscar.od_from_order(mod(t, 2)[4])
+julia> Oscar.orthogonal_discriminant_from_order(mod(t, 2)[4])
 (false, "")
 ```
 """
-function od_from_order(chi::GAPGroupClassFunction)
+function orthogonal_discriminant_from_order(chi::GAPGroupClassFunction)
   characteristic(chi) == 0 && return (false, "")
   d = numerator(degree(chi))
   q = order_field_of_definition(chi)
@@ -42,7 +42,7 @@ end
 
 
 @doc raw"""
-    od_from_eigenvalues(chi::GAPGroupClassFunction)
+    orthogonal_discriminant_from_eigenvalues(chi::GAPGroupClassFunction)
 
 Return `(flag, val)` where `flag` is `true` if there is a conjugacy class
 on which representing matrices for `chi` have no eigenvalue $\pm 1$.
@@ -58,17 +58,17 @@ This criterion works only if the characteristic of `chi` is not $2$,
 ```jldoctest
 julia> t = character_table("A5");
 
-julia> Oscar.od_from_eigenvalues(t[4])
+julia> Oscar.orthogonal_discriminant_from_eigenvalues(t[4])
 (true, "5")
 
-julia> Oscar.od_from_eigenvalues(mod(t, 3)[4])
+julia> Oscar.orthogonal_discriminant_from_eigenvalues(mod(t, 3)[4])
 (true, "O-")
 
-julia> Oscar.od_from_eigenvalues(mod(t, 2)[4])
+julia> Oscar.orthogonal_discriminant_from_eigenvalues(mod(t, 2)[4])
 (false, "")
 ```
 """
-function od_from_eigenvalues(chi::GAPGroupClassFunction)
+function orthogonal_discriminant_from_eigenvalues(chi::GAPGroupClassFunction)
   p = characteristic(chi)
   p == 2 && return (false, "")
 
@@ -117,7 +117,7 @@ end
 
 
 @doc raw"""
-    od_for_specht_module(chi::GAPGroupClassFunction)
+    orthogonal_discriminant_for_specht_module(chi::GAPGroupClassFunction)
 
 Return `(flag, val)` where `flag` is `true` if `chi` is an ordinary
 irreducible character of a symmetric group or of an alternating group
@@ -133,14 +133,14 @@ via [`gram_determinant_specht_module`](@ref).
 ```jldoctest
 julia> t = character_table("A5");
 
-julia> Oscar.od_for_specht_module(t[4])
+julia> Oscar.orthogonal_discriminant_for_specht_module(t[4])
 (true, "5")
 
-julia> Oscar.od_for_specht_module(mod(t, 3)[4])
+julia> Oscar.orthogonal_discriminant_for_specht_module(mod(t, 3)[4])
 (false, "")
 ```
 """
-function od_for_specht_module(chi::GAPGroupClassFunction)
+function orthogonal_discriminant_for_specht_module(chi::GAPGroupClassFunction)
   characteristic(chi) == 0 || return (false, "")
 
   # Find out to which alternating or symmetric group `chi` belongs.
@@ -178,7 +178,7 @@ end
 
 
 @doc raw"""
-    od_from_p_subgroup(chi::GAPGroupClassFunction, p::Int[, pi::GAPGroupClassFunction])
+    orthogonal_discriminant_from_p_subgroup(chi::GAPGroupClassFunction, p::Int[, pi::GAPGroupClassFunction])
 
 Let `chi` be an irreducible (ordinary or Brauer) character of the group $G$,
 and `p` be an odd prime integer.
@@ -199,26 +199,26 @@ Otherwise the function tries to compute the possible permutation characters.
 ```jldoctest
 julia> t = character_table("A5");
 
-julia> Oscar.od_from_p_subgroup(t[4], 5)
+julia> Oscar.orthogonal_discriminant_from_p_subgroup(t[4], 5)
 (true, "5")
 
-julia> Oscar.od_from_p_subgroup(mod(t, 3)[4], 5)
+julia> Oscar.orthogonal_discriminant_from_p_subgroup(mod(t, 3)[4], 5)
 (true, "O-")
 
-julia> Oscar.od_from_p_subgroup(mod(t, 2)[4], 5)
+julia> Oscar.orthogonal_discriminant_from_p_subgroup(mod(t, 2)[4], 5)
 (true, "O-")
 ```
 """
-function od_from_p_subgroup(chi::GAPGroupClassFunction, p::Int)
+function orthogonal_discriminant_from_p_subgroup(chi::GAPGroupClassFunction, p::Int)
   cand = possible_permutation_characters_from_sylow_subgroup(parent(chi), p)
   if cand != nothing
-    res = collect(Set([od_from_p_subgroup(chi, p, pi) for pi in cand]))
+    res = collect(Set([orthogonal_discriminant_from_p_subgroup(chi, p, pi) for pi in cand]))
     length(res) == 1 && return res[1]
   end
   return false, ""
 end
 
-function od_from_p_subgroup(chi::GAPGroupClassFunction, p::Int,
+function orthogonal_discriminant_from_p_subgroup(chi::GAPGroupClassFunction, p::Int,
                             pi::GAPGroupClassFunction)
   tbl = parent(chi)
   Porder = div(order(tbl), degree(ZZRingElem, pi))

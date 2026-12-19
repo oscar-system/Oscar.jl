@@ -76,17 +76,17 @@ function schaper_decomposition(lambda::Partition{T}, p::Int) where T <: IntegerU
 end
 
 @doc raw"""
-    dimension_specht_module(mu::Partition{T}) where T <: IntegerUnion -> ZZRingElem
+    dim_of_specht_module(mu::Partition{T}) where T <: IntegerUnion -> ZZRingElem
 
 Return the dimension of the Specht module for `mu`.
 
 # Examples
 ```jldoctest
-julia> print([dimension_specht_module(p) for p in partitions(4)])
+julia> print([dim_of_specht_module(p) for p in partitions(4)])
 ZZRingElem[1, 3, 2, 3, 1]
 ```
 """
-function dimension_specht_module(mu::Partition{T}) where T <: IntegerUnion
+function dim_of_specht_module(mu::Partition{T}) where T <: IntegerUnion
   la = conjugate(mu)
   d = ZZ(1)
   f = ZZ(1)
@@ -123,7 +123,7 @@ function gram_determinant_specht_module(mu::Partition{T}) where T <: IntegerUnio
     if is_prime(p)
       cfs, parts = schaper_decomposition(mu, p)
       if length(cfs) > 0
-        push!(det, [p, dot(cfs, map(dimension_specht_module, parts))])
+        push!(det, [p, dot(cfs, map(dim_of_specht_module, parts))])
       end
     end
   end

@@ -532,7 +532,7 @@ end
 
 
 @doc raw"""
-    show_with_ODs(tbl::Oscar.GAPGroupCharacterTable)
+    show_with_orthogonal_discriminants(tbl::Oscar.GAPGroupCharacterTable)
 
 Show `tbl` with 2nd indicators, known ODs, and degrees of character fields.
 (See [`Base.show(io::IO, ::MIME"text/plain", tbl::Oscar.GAPGroupCharacterTable)`](@ref)
@@ -542,7 +542,7 @@ for ways to modify what is shown.)
 ```jldoctest
 julia> t = character_table("A5");
 
-julia> Oscar.show_with_ODs(t)
+julia> Oscar.show_with_orthogonal_discriminants(t)
 A5
 
           2  2  2  .  .  .
@@ -564,7 +564,7 @@ A = z_5^3 + z_5^2 + 1
 A* = -z_5^3 - z_5^2
 ```
 """
-function show_with_ODs(tbl::Oscar.GAPGroupCharacterTable, io::IO = stdout)
+function show_with_orthogonal_discriminants(tbl::Oscar.GAPGroupCharacterTable, io::IO = stdout)
    iob = IOBuffer()
    show(IOContext(iob, :indicator => true,
                        :OD => true,
@@ -576,8 +576,8 @@ end
 
 
 @doc raw"""
-    show_OD_info(tbl::Oscar.GAPGroupCharacterTable)
-    show_OD_info(name::String)
+    show_orthogonal_discriminant_info(tbl::Oscar.GAPGroupCharacterTable)
+    show_orthogonal_discriminant_info(name::String)
 
 Show an overview of known information about the ordinary and modular
 orthogonal discriminants for `tbl` or for the character table with
@@ -585,7 +585,7 @@ identifier `name`.
 
 # Examples
 ```jldoctest
-julia> show_OD_info("A5")
+julia> show_orthogonal_discriminant_info("A5")
 A5:  2^2*3*5
 ------------
 
@@ -595,7 +595,7 @@ i|chi|K|disc| 2| 3|       5
  |   | |    |O-|O-|        
 ```
 """
-function show_OD_info(tbl::Oscar.GAPGroupCharacterTable, io::IO = stdout)
+function show_orthogonal_discriminant_info(tbl::Oscar.GAPGroupCharacterTable, io::IO = stdout)
   id = identifier(tbl)
   haskey(OD_simple_names, id) || return
   simp = OD_simple_names[id]
@@ -705,7 +705,7 @@ function show_OD_info(tbl::Oscar.GAPGroupCharacterTable, io::IO = stdout)
   println(io, "")
 end
 
-show_OD_info(name::String, io::IO = stdout) = show_OD_info(character_table(name), io)
+show_orthogonal_discriminant_info(name::String, io::IO = stdout) = show_orthogonal_discriminant_info(character_table(name), io)
 
 function _string_factored(pairs::Vector{Pair{ZZRingElem, Int}})
   l = map(pair -> pair[2] == 1 ? "$(pair[1])" : "$(pair[1])^$(pair[2])", pairs)

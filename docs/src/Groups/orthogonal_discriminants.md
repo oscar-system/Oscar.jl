@@ -14,7 +14,7 @@ the Oscar book [DEFHJ25](@cite).
 ## Access to precomputed orthogonal discriminants data
 
 ```@docs
-all_od_infos
+all_orthogonal_discriminant_infos
 comment_matches
 orthogonal_discriminants
 orthogonal_discriminant
@@ -25,25 +25,25 @@ orthogonal_discriminant
 Direct methods compute the orthogonal discriminant from a matrix group.
 
 ```@docs
-Oscar.od_from_atlas_group
+Oscar.orthogonal_discriminant_from_atlas_group
 ```
 
 Character-theoretical criteria do not require the representation itself,
 they need only its character.
 
 ```@docs
-Oscar.od_from_order
-Oscar.od_from_eigenvalues
-Oscar.od_for_specht_module
-Oscar.od_from_p_subgroup(chi::GAPGroupClassFunction, p::Int)
+Oscar.orthogonal_discriminant_from_order
+Oscar.orthogonal_discriminant_from_eigenvalues
+Oscar.orthogonal_discriminant_for_specht_module
+Oscar.orthogonal_discriminant_from_p_subgroup(chi::GAPGroupClassFunction, p::Int)
 ```
 
 ## Miscellaneous functions related to orthogonal discriminants
 
 ```@docs
 is_orthogonally_stable
-Oscar.show_with_ODs
-show_OD_info
+Oscar.show_with_orthogonal_discriminants
+show_orthogonal_discriminant_info
 ```
 
 The following functions deal with the irreducible representations
@@ -55,6 +55,6 @@ and a lot of information about these representations can be computed
 directly from the corresponding partitions.
 
 ```@docs
-dimension_specht_module
+dim_of_specht_module
 gram_determinant_specht_module
 ```

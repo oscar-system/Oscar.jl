@@ -250,3 +250,7 @@ end
   @deprecate type_params type_and_params
   Base.@deprecate_binding TypeParams TypeAndParams
 end
+
+# deprecated for 1.10
+@deprecate all_od_infos all_orthogonal_discriminant_infos
+@deprecate show_OD_info show_orthogonal_discriminant_info

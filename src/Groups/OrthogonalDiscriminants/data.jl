@@ -242,15 +242,15 @@ end
     comment_matches(d::Dict, str::String)
 
 Return `true` if `d` describes an OD info (typically, `d` has been returned
-by `all_od_infos`) such that `str` occurs in `d[:comment]`,
+by `all_orthogonal_discriminant_infos`) such that `str` occurs in `d[:comment]`,
 and `false` otherwise.
 
 # Examples
 ```jldoctest
-julia> length(all_od_infos(identifier => "A5", comment_matches => "ev"))
+julia> length(all_orthogonal_discriminant_infos(identifier => "A5", comment_matches => "ev"))
 2
 
-julia> length(all_od_infos(identifier => "A5", comment_matches => "AGR"))
+julia> length(all_orthogonal_discriminant_infos(identifier => "A5", comment_matches => "AGR"))
 3
 ```
 """
@@ -261,7 +261,7 @@ end
 
 
 # Compare two character fields, by comparing their embeddings.
-function is_equal_field(emb1, emb2)
+function _is_equal_field(emb1, emb2)
   dom1 = domain(emb1)
   dom2 = domain(emb2)
   p = characteristic(dom1)
@@ -274,45 +274,21 @@ end
 
 ##############################################################################
 
-const _OD_filter_attrs = Dict{Any,Tuple{Type, Any, Any}}()
-
-function __init_OD()
-  empty!(_OD_filter_attrs)
-
-  props = [
-    is_simple,
-    is_sporadic_simple,
-  ]
-
-  for k in props
-    _OD_filter_attrs[k] = (Bool, k, true)
-    _OD_filter_attrs[!k] = (Bool, k, false)
-  end
-
-  _OD_filter_attrs[characteristic] =
-    (Union{Oscar._IntOrIntVec, Function},
-    characteristic, nothing)
-  _OD_filter_attrs[character_field] =
-    (Union{Map, Vector{Map}, Function},
-    character_field, nothing)
-  _OD_filter_attrs[degree] =
-    (Union{Oscar._IntOrIntVec, Function},
-    degree, nothing)
-  _OD_filter_attrs[identifier] =
-    (Union{String, Vector{String}, Function},
-    identifier, nothing)
-  _OD_filter_attrs[dim] =
-    (Union{Oscar._IntOrIntVec, Function},
-    dim, nothing)
-  _OD_filter_attrs[orthogonal_discriminant] =
-    (Union{String, Vector{String}, Function},
-    orthogonal_discriminant, nothing)
-  _OD_filter_attrs[comment_matches] =
-    (Union{String, Vector{String}, Function},
-    comment_matches, nothing)
-end
-
-__init_OD()
+const _OD_filter_attrs = Dict{Any,Tuple{Type, Any, Any}}(
+  is_simple => (Bool, is_simple, true),
+  !is_simple => (Bool, is_simple, false),
+  is_sporadic_simple => (Bool, is_sporadic_simple, true),
+  !is_sporadic_simple => (Bool, is_sporadic_simple, false),
+  characteristic => (Union{_IntOrIntVec, Function}, characteristic, nothing),
+  character_field => (Union{Map, Vector{Map}, Function}, character_field, nothing),
+  degree => (Union{_IntOrIntVec, Function}, degree, nothing),
+  identifier => (Union{String, Vector{String}, Function}, identifier, nothing),
+  dim => (Union{_IntOrIntVec, Function}, dim, nothing),
+  orthogonal_discriminant =>
+    (Union{String, Vector{String}, Function}, orthogonal_discriminant, nothing),
+  comment_matches =>
+    (Union{String, Vector{String}, Function}, comment_matches, nothing),
+)
 
 
 function _od_info(groupname, p, v)
@@ -328,7 +304,7 @@ end
 
 
 @doc raw"""
-    all_od_infos(L...)
+    all_orthogonal_discriminant_infos(L...)
 
 Return the array of all those entries of the known OD data (see `OD_data`)
 that satisfy the conditions in `L`.
@@ -381,17 +357,17 @@ matches all entries for which the character field is the field of rationals.
 
 # Examples
 ```jldoctest
-julia> length(all_od_infos(identifier => "A6"))
+julia> length(all_orthogonal_discriminant_infos(identifier => "A6"))
 8
 
-julia> length(all_od_infos(identifier => "A6", characteristic => 0))
+julia> length(all_orthogonal_discriminant_infos(identifier => "A6", characteristic => 0))
 3
 
-julia> length(all_od_infos(identifier => "A6", characteristic => 2:5))
+julia> length(all_orthogonal_discriminant_infos(identifier => "A6", characteristic => 2:5))
 5
 ```
 """
-function all_od_infos(L...)
+function all_orthogonal_discriminant_infos(L...)
   iso = nothing
 
   # scan the given conditions
@@ -578,8 +554,8 @@ function all_od_infos(L...)
           if f isa Function
             (!f(emb)) && (good_field = false)
           elseif f isa Map
-            (!is_equal_field(f, emb)) && (good_field = false)
-          elseif all(x -> ! is_equal_field(x, emb), f)
+            (!_is_equal_field(f, emb)) && (good_field = false)
+          elseif all(x -> ! _is_equal_field(x, emb), f)
             good_field = false
           end
         end
