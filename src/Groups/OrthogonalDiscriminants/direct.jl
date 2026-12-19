@@ -14,7 +14,7 @@
 # `embG` is the embedding of `base_ring(G)` into the abelian closure of `QQ`
 # and `embF` is the embedding of the character field of `G` into the abelian
 # closure of `QQ`.
-function od_from_generators(G::MatGroup, embG = nothing, embF = nothing)
+function orthogonal_discriminant_from_generators(G::MatGroup, embG = nothing, embF = nothing)
   FG = base_ring(G)
   p = characteristic(FG)
   if p != 2
@@ -83,7 +83,7 @@ end
 
 
 @doc raw"""
-    od_from_atlas_group(chi::GAPGroupClassFunction)
+    orthogonal_discriminant_from_atlas_group(chi::GAPGroupClassFunction)
 
 Return `(flag, val)` where `flag` is `true` if the function can compute
 the orthogonal discriminant of `chi`.
@@ -106,19 +106,19 @@ the invariant bilinear form of the representation, with random methods.
 ```jldoctest
 julia> t = character_table("A6");
 
-julia> Oscar.OrthogonalDiscriminants.od_from_atlas_group(t[7])
+julia> Oscar.orthogonal_discriminant_from_atlas_group(t[7])
 (true, "-1")
 
-julia> Oscar.OrthogonalDiscriminants.od_from_atlas_group(mod(t, 3)[4])
+julia> Oscar.orthogonal_discriminant_from_atlas_group(mod(t, 3)[4])
 (true, "O-")
 
 julia> t = character_table("L2(27)");
 
-julia> Oscar.OrthogonalDiscriminants.od_from_atlas_group(t[4])
+julia> Oscar.orthogonal_discriminant_from_atlas_group(t[4])
 (false, "")
 ```
 """
-function od_from_atlas_group(chi::GAPGroupClassFunction)
+function orthogonal_discriminant_from_atlas_group(chi::GAPGroupClassFunction)
   tbl = parent(chi)
   chipos = findfirst(isequal(chi), tbl)
   chipos == nothing && return false, ""
@@ -213,9 +213,9 @@ if !(degree(F) <= 2 || Hecke.is_cyclotomic_type(F)[1])
 end
       KK, _ = abelian_closure(QQ)
       embG = Oscar.AbelianClosure._embedding(F, KK, KK(gen(F)))
-      return od_from_generators(G, embG, embK)
+      return orthogonal_discriminant_from_generators(G, embG, embK)
     else
-      return od_from_generators(G)
+      return orthogonal_discriminant_from_generators(G)
     end
   end
 
