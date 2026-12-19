@@ -3,7 +3,9 @@ import JSON
 # functions for accessing the precomputed data
 
 # the precomputed data for Atlas groups
-const OD_data = JSON.parsefile(joinpath(@__DIR__, "odresults.json"))
+const _OD_data_path = joinpath(oscardir, "data", "OrthogonalDiscriminants", "odresults.json")
+include_dependency(_OD_data_path)
+const OD_data = JSON.parsefile(_OD_data_path)
 
 const OD_simple_names = Dict{String, String}()
 
