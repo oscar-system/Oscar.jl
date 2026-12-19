@@ -29,6 +29,14 @@ end
   @test A == matrix(S, [a b ; 0 1])
 end
 
+@testset "ref_ff_rc! with zero rows" begin
+  # Include a zero input row and two rows that cancel during elimination.
+  S, (a, b) = polynomial_ring(GF(2), [:a, :b])
+  A = matrix(S, [0 0; a b; a b])
+  @test Oscar.ModStdQt.ref_ff_rc!(A) == 1
+  @test A == matrix(S, [a b; 0 0; 0 0])
+end
+
 @testset "Examples.ref_ff!" begin
   S, (a, b) = polynomial_ring(QQ, [:a, :b]);
   A = matrix(S, [a b; b a])

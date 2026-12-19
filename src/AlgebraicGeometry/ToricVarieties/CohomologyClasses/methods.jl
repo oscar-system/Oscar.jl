@@ -124,13 +124,9 @@ function integrate(
   # if the intersection form is known, we can use it
   if has_attribute(toric_variety(c), :_intersection_form_via_exponents)
     intersection_dict = _intersection_form_via_exponents(toric_variety(c))
-    coeffs = coefficients(c)
-    expos = exponents(c)
     integral = zero(QQ)
-    for i in 1:nrows(expos)
-      if expos[i, :] in keys(intersection_dict)
-        integral += coeffs[i] * intersection_dict[expos[i, :]]
-      end
+    for (coeff, exp) in coefficients_and_exponents(lift(polynomial(c)))
+      integral += coeff * get(intersection_dict, matrix(ZZ, [exp]), zero(QQ))
     end
     return integral::QQFieldElem
   end

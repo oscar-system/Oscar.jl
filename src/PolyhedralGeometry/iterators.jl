@@ -65,6 +65,7 @@ for (T, _t) in ((:PointVector, :point_vector), (:RayVector, :ray_vector))
     Base.:*(k::scalar_types_extended, po::$T) = k .* po
 
     Base.:*(A::MatElem, v::$T) = A * transpose(v.p)
+    Base.:*(v::$T, A::MatElem) = v.p * A
   end
 end
 

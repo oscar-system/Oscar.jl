@@ -159,7 +159,7 @@ often are the `snake_case` versions of the Magma names.
 | `IsPrime(n)`, `NextPrime(n)` | `is_prime(n)`, `next_prime(n)` |
 | `Divisors(n)`, `EulerPhi(n)` | `divisors(n)`, `euler_phi(n)` |
 | `GCD(a, b)`, `LCM(a, b)` | `gcd(a, b)`, `lcm(a, b)` |
-| `Binomial(n, k)`, `Factorial(n)` | `binomial(n, k)`, `factorial(ZZ(n))` |
+| `Binomial(n, k)`, `Factorial(n)` | `binomial(ZZ(n), ZZ(k))`, `factorial(ZZ(n))` |
 | `Numerator(q)`, `Denominator(q)` | `numerator(q)`, `denominator(q)` |
 | `Floor(q)`, `Ceiling(q)`, `Round(q)` | `floor(ZZRingElem, q)`, `ceil(ZZRingElem, q)`, `round(ZZRingElem, q)` |
 | `Isqrt(n)`, `IsSquare(n)` | `isqrt(n)`, `is_square(n)`, `is_square_with_sqrt(n)` |
@@ -208,7 +208,7 @@ often are the `snake_case` versions of the Magma names.
 | `Coefficients(f)`, `Monomials(f)`, `Terms(f)` | `coefficients(f)`, `monomials(f)`, `terms(f)` |
 | `LeadingCoefficient(f)`, `LeadingTerm(f)` | `leading_coefficient(f)`, `leading_term(f)` |
 | `Factorization(f)`, `IsIrreducible(f)` | `factor(f)`, `is_irreducible(f)` |
-| `Roots(f)` | `roots(f)` |
+| `Roots(f)` | `roots_with_multiplicities(f)` |
 | `GCD(f, g)`, `Resultant(f, g)`, `Discriminant(f)` | `gcd(f, g)`, `resultant(f, g)`, `discriminant(f)` |
 | `ideal<R \| f, g>` | `ideal(R, [f, g])` |
 | `GroebnerBasis(I)` | `groebner_basis(I)` |
@@ -247,7 +247,7 @@ often are the `snake_case` versions of the Magma names.
 | `Transpose(M)`, `M^-1` | `transpose(M)`, `inv(M)` or `M^-1` |
 | `ChangeRing(M, R)` | `change_base_ring(R, M)` |
 | `CharacteristicPolynomial(M)`, `MinimalPolynomial(M)` | `charpoly(M)`, `minpoly(M)` |
-| `Eigenvalues(M)` | `eigenvalues(M)` |
+| `Eigenvalues(M)` | `eigenvalues_with_multiplicities(M)` |
 | `Kernel(M)`, `NullspaceMatrix(M)` | `kernel(M)` |
 | `Solution(M, v)` | `solve(M, v; side = :left)` |
 | `IsConsistent(M, v)` | `can_solve(M, v; side = :left)`, `can_solve_with_solution(M, v; side = :left)` |

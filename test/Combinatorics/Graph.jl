@@ -30,6 +30,8 @@
         @test vertices(g) == 1:7
 
         @test degree(g) == zeros(Int,7)
+        @test indegree(g) == zeros(Int,7)
+        @test outdegree(g) == zeros(Int,7)
         @test degree(g,2) == 0
 
         g = Graph{Directed}(4)
@@ -43,6 +45,28 @@
 
         @test indegree(g, 1) == 1
         @test outdegree(g, 1) == 1
+
+        # Check bulk degree properties on a directed graph with unequal
+        # in-degrees and out-degrees.
+        g = Graph{Directed}(4)
+        add_edge!(g, 1, 2)
+        add_edge!(g, 1, 3)
+        add_edge!(g, 3, 2)
+        @test degree(g) == [2, 0, 1, 0]
+        @test indegree(g) == [0, 2, 1, 0]
+        @test outdegree(g) == [2, 0, 1, 0]
+        @test degree(g, 1) == 2
+        @test degree(g, 2) == 0
+        @test degree(g, 3) == 1
+        @test indegree(g, 2) == 2
+        @test outdegree(g, 1) == 2
+
+        # Check the undirected degree property as well.
+        g = Graph{Undirected}(4)
+        add_edge!(g, 1, 2)
+        add_edge!(g, 1, 3)
+        @test degree(g) == [2, 1, 1, 0]
+        @test degree(g, 1) == 2
 
         e = Edge(1,2)
         @test 1 in e

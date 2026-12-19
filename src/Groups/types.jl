@@ -553,7 +553,7 @@ end
 
 # T=type of the group, S=type of the element
 @doc raw"""
-    GroupCoset{TG <: GAPGroup, TH <: GAPGroup, S <: GAPGroupElem}
+    GroupCoset{TG <: Union{GAPGroup, FinGenAbGroup}, TH <: Union{GAPGroup, FinGenAbGroup}, S <: Union{GAPGroupElem, FinGenAbGroupElem}}
 
 Type of right and left cosets of subgroups in groups.
 
@@ -573,16 +573,30 @@ and the set $gH = \{ gh; h \in H \}$ is a left coset of $H$ in $G$.
 
 Two cosets are equal if and only if they are both left or right, respectively,
 and they contain the same elements.
+
+A subgroup $H$ of a group $G$ of type `FinGenAbGroup` is given
+either as a group for which an embedding into $G$ is known
+(for example the first return value of `sub(G, ...)`),
+or as an injective homomorphism of type `FinGenAbGroupHom` into $G$.
+The latter allows choosing the embedding, for example to treat a subgroup
+$U$ of $G$ as a subgroup of some $K$ with $U \leq K \leq G$.
+This applies to all functions that create cosets, double cosets,
+and transversals.
 """
-struct GroupCoset{TG <: GAPGroup, TH <: GAPGroup, S <: GAPGroupElem}
+struct GroupCoset{TG <: Union{GAPGroup, FinGenAbGroup}, TH <: Union{GAPGroup, FinGenAbGroup}, S <: Union{GAPGroupElem, FinGenAbGroupElem}}
   G::TG                   # big group containing the subgroup and the element
   H::TH                   # subgroup (may have a different type)
   repr::S                 # element
   side::Symbol            # says if the coset is left or right
   X::Ref{GapObj}          # GapObj(H*repr)
+  emb::Union{Nothing, FinGenAbGroupHom}  # embedding of H into G, only for FinGenAbGroup
 
   function GroupCoset(G::TG, H::TH, representative::S, side::Symbol) where {TG <: GAPGroup, TH <: GAPGroup, S <:GAPGroupElem}
-    return new{TG, TH, S}(G, H, representative, side, Ref{GapObj}())
+    return new{TG, TH, S}(G, H, representative, side, Ref{GapObj}(), nothing)
+  end
+
+  function GroupCoset(emb::FinGenAbGroupHom, representative::FinGenAbGroupElem, side::Symbol)
+    return new{FinGenAbGroup, FinGenAbGroup, FinGenAbGroupElem}(codomain(emb), domain(emb), representative, side, Ref{GapObj}(), emb)
   end
 end
 
@@ -615,7 +629,7 @@ struct SubgroupTransversal{T<: GAPGroup, S<: GAPGroup, E<: GAPGroupElem} <: Abst
 end
 
 @doc raw"""
-    GroupDoubleCoset{T<: Group, S <: GAPGroupElem}
+    GroupDoubleCoset{T <: Union{GAPGroup, FinGenAbGroup}, S <: Union{GAPGroupElem, FinGenAbGroupElem}}
 
 Type of double cosets of subgroups in groups.
 
@@ -633,19 +647,25 @@ the set $HgK = \{ hgk; h \in H, k \in K \}$ is a $H-K$-double coset in $G$.
 
 Two double cosets are equal if and only if they contain the same elements.
 """
-struct GroupDoubleCoset{T <: GAPGroup, S <: GAPGroupElem}
+struct GroupDoubleCoset{T <: Union{GAPGroup, FinGenAbGroup}, S <: Union{GAPGroupElem, FinGenAbGroupElem}}
   # T=type of the group, S=type of the element
   G::T
-  H::GAPGroup
-  K::GAPGroup
+  H::Union{GAPGroup, FinGenAbGroup}
+  K::Union{GAPGroup, FinGenAbGroup}
   repr::S
   X::Ref{GapObj}
   size::Ref{ZZRingElem}
   right_coset_reps::Ref{Dict{GAPGroupElem, Tuple{GAPGroupElem, GAPGroupElem}}}
+  emb::Union{Nothing, FinGenAbGroupHom}  # embedding of H+K into G, only for FinGenAbGroup
 
   function GroupDoubleCoset(G::T, H::GAPGroup, K::GAPGroup, representative::S) where {T<: GAPGroup, S<:GAPGroupElem}
     return new{T, S}(G, H, K, representative, Ref{GapObj}(), Ref{ZZRingElem}(),
-                     Ref{Dict{GAPGroupElem, Tuple{GAPGroupElem, GAPGroupElem}}}())
+                     Ref{Dict{GAPGroupElem, Tuple{GAPGroupElem, GAPGroupElem}}}(), nothing)
+  end
+
+  function GroupDoubleCoset(H::FinGenAbGroup, K::FinGenAbGroup, representative::FinGenAbGroupElem, emb::FinGenAbGroupHom)
+    return new{FinGenAbGroup, FinGenAbGroupElem}(codomain(emb), H, K, representative, Ref{GapObj}(), Ref{ZZRingElem}(),
+                     Ref{Dict{GAPGroupElem, Tuple{GAPGroupElem, GAPGroupElem}}}(), emb)
   end
 end
 
@@ -995,7 +1015,7 @@ end
 
 # The underlying GAP groups must belong to the same family.
 function _check_compatible(G1::GAPGroup, G2::GAPGroup; error::Bool = true)
-  GAPWrap.FamilyObj(G1.X) === GAPWrap.FamilyObj(G2.X) && return true
+  GAPWrap.FamilyObj(GapObj(G1)) === GAPWrap.FamilyObj(GapObj(G2)) && return true
   error && throw(ArgumentError("G1 and G2 are not compatible"))
   return false
 end

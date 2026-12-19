@@ -352,6 +352,89 @@ end
    @test flag && (r == u*x*v)
 end
 
+@testset "Cosets in FinGenAbGroup" begin
+   # subgroups are given as groups known to embed into G, or as monomorphisms
+   G = abelian_group([2, 4, 6])
+   H, emb = sub(G, [G[2]])
+   K, embK = sub(G, [G[1], 2*G[3]])
+   x = G[1] + G[3]
+
+   rc = right_coset(H, x)
+   lc = left_coset(H, x)
+   @test rc isa GroupCoset
+   @test group(rc) === G
+   @test acting_group(rc) === H
+   @test representative(rc) == x
+   @test is_right(rc) && is_left(lc)
+   @test is_bicoset(rc)
+   @test order(rc) == 4
+   @test length(rc) == 4
+   @test Set(collect(rc)) == Set(x + emb(h) for h in H)
+   @test all(y -> y in rc, lc)
+   @test !(G[1] in rc)
+   @test rand(rc) in rc
+   @test rc == right_coset(H, x + G[2])
+   @test rc != right_coset(H, G[1])
+   @test rc != lc
+   @test right_coset(emb, x) == rc
+   @test left_coset(emb, x) == lc
+   @test AbstractAlgebra.PrettyPrinting.repr_terse(rc) == "Right coset of a group"
+
+   A = abelian_group([4])
+   @test_throws ArgumentError right_coset(A, x)
+   @test_throws ArgumentError right_coset(hom(A, G, [G[1]]), x)
+   @test_throws ArgumentError right_coset(H, A[1])
+
+   L = right_cosets(G, H)
+   @test length(L) == index(G, H) == 12
+   @test all(C -> is_right(C) && acting_group(C) === H, L)
+   @test all(y -> count(C -> y in C, L) == 1, G)
+   @test rc in L
+   @test action_function(L)(rc, G[2]) == rc
+   @test action_function(L)(rc, G[1]) == right_coset(H, x + G[1])
+   @test length(orbit(L, rc)) == 12
+   @test action_function(left_cosets(G, H))(lc, G[1]) == left_coset(H, x - G[1])
+   @test length(left_cosets(G, H)) == 12
+   @test length(right_cosets(G, emb)) == 12
+   T = right_transversal(G, H)
+   @test length(T) == 12
+   @test all(y -> count(t -> t in right_coset(H, y), T) == 1, G)
+   @test length(left_transversal(G, emb)) == 12
+
+   dc = double_coset(H, x, K)
+   @test dc isa GroupDoubleCoset
+   @test group(dc) === G
+   @test left_acting_group(dc) === H
+   @test right_acting_group(dc) === K
+   @test representative(dc) == x
+   @test Set(collect(dc)) == Set(x + emb(h) + embK(k) for h in H for k in K)
+   @test order(dc) == length(collect(dc)) == 24
+   @test x + G[2] in dc
+   @test !(G[1] in dc)
+   @test rand(dc) in dc
+   @test dc == double_coset(K, x + G[1], H)
+   @test double_coset(emb, x, embK) == dc
+   dcs = double_cosets(G, H, K)
+   @test sum(order, dcs) == order(G)
+   @test all(y -> count(C -> y in C, dcs) == 1, G)
+   @test length(double_cosets(G, emb, embK)) == 2
+
+   # infinite groups: cosets work, sets of cosets need finite index
+   F = free_abelian_group(2)
+   U, embU = sub(F, [F[1]])
+   C = right_coset(U, F[2])
+   @test F[1] + F[2] in C
+   @test !(F[1] in C)
+   @test C == right_coset(embU, 5*F[1] + F[2])
+   @test_throws ArgumentError right_cosets(F, U)
+   @test_throws ArgumentError left_transversal(F, U)
+   @test_throws ArgumentError double_cosets(F, U, U)
+   V, _ = sub(F, [2*F[1], 3*F[2]])
+   @test length(right_cosets(F, V)) == 6
+   @test length(double_cosets(F, V, U)) == 3
+   @test F[1] + F[2] in double_coset(V, F[2], U)
+end
+
 @testset "Predicates for groups" begin
    @test !is_simple(alternating_group(4))
    @test is_simple(alternating_group(5))

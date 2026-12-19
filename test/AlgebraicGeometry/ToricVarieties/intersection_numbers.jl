@@ -59,4 +59,14 @@
     @test integrate(c1^2 + c1 - 3//4 * c1 * c1) == -1//4
     @test length(intersection_form(dP3)) == 21
   end
+
+  @testset "Intersection numbers on the weighted projective plane P(2,3,5)" begin
+    X = weighted_projective_space(NormalToricVariety, [2, 3, 5])
+    x, y, _ = gens(cohomology_ring(X))
+    c = cohomology_class(X, x * y)
+    @test integrate(c) == 1//5
+    intersection_form(X)
+    @test integrate(c) == 1//5
+    @test integrate(cohomology_class(X, 3 * x * y + x)) == 3//5
+  end
 end

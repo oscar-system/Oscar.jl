@@ -68,12 +68,12 @@ function (fac::ResolutionModuleFactory{ChainType})(
   if is_empty(fac.map_cache)
     # start the resolution from scratch
     res = free_resolution(fac.orig_mod;
-                          length=isnothing(fac.length) ? 0 : maximum([fac.length::Int, i]),
+                          length=isnothing(fac.length) ? PosInf() : maximum([fac.length::Int, i]),
                           algorithm=isnothing(fac.algorithm) ? :fres : fac.algorithm::Symbol
                          )
     phi = map(res, 1)
     F = c[0] # caught above
-    id = hom(codomain(phi), F, gens(F))
+    id = hom(codomain(phi), F, gens(F); check=false)
     push!(fac.map_cache, compose(phi, id))
     r = first(range(res.C)) # the index of the last module
     for j in 2:r

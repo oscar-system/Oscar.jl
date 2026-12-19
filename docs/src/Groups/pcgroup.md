@@ -61,6 +61,7 @@ their elements have the type [`PcGroupElem`](@ref).
 Analogous to the situation with finitely presented groups and their subgroups,
 there are the types [`SubPcGroup`](@ref) for subgroups
 and [`SubPcGroupElem`](@ref) for their elements.
+Infinite pc groups are handled by the GAP package `Polycyclic` [Polycyclic](@cite).
 
 ## Basic Creation
 
