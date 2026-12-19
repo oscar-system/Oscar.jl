@@ -189,8 +189,7 @@ InstallMethod( IsHandledByNiceMonomorphism,
 
 # GAP's `IsomorphismPermGroup` method for `IsCyclotomicMatrixGroup`
 # ignores `MayBeHandledByNiceMonomorphism` and acts on vectors over the
-# cyclotomics, which did not finish in 5 minutes for a group of order 1470;
-# use the reduction instead.
+# cyclotomics; use the reduction instead, see oscar-system/Oscar.jl#5348.
 InstallMethod( IsomorphismPermGroup,
     [ "IsMatrixGroup and MayBeHandledByNiceMonomorphism and HasJuliaData" ],
     RankFilter( IsCyclotomicCollCollColl ) + 10, # above `IsCyclotomicMatrixGroup`
