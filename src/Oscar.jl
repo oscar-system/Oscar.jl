@@ -118,7 +118,6 @@ function __init__()
      "smallgrp", # small groups library
      "sotgrps",  # small groups library extension
      "transgrp", # transitive groups library
-     "wedderga", # provides a function to compute Schur indices
      ]
     GAP.Packages.load(pkg) || error("cannot load the GAP package $pkg")
   end
@@ -321,8 +320,6 @@ include("InvariantTheory/InvariantTheory.jl")
 
 include("LieTheory/LieTheory.jl")
 
-include("Cryptography/keccak.jl")
-include("Cryptography/uov.jl")
 
 # Serialization should always come at the end of Oscar source code
 # but before experimental, any experimental serialization should

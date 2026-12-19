@@ -70,6 +70,9 @@ julia> map(epi, gens(F)) == gens(G)
 true
 ```
 
+The macro [`@fp_group`](@ref) creates a finitely presented group
+from generators and relations in one go.
+
 Subgroups of finitely presented groups in OSCAR have the type
 [`SubFPGroup`](@ref),
 their elements have the type [`SubFPGroupElem`](@ref).
@@ -121,6 +124,7 @@ map_word(g::Union{FPGroupElem, SubFPGroupElem}, genimgs::Vector; genimgs_inv::Ve
 ```@docs
 free_group
 @free_group
+@fp_group
 full_group(G::Union{SubFPGroup, SubPcGroup})
 relators(G::FPGroup)
 simplified_fp_group(G::FPGroup)
