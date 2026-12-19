@@ -238,28 +238,6 @@ function character_of_entry(d::Dict)
 end
 
 
-@doc raw"""
-    comment_matches(d::Dict, str::String)
-
-Return `true` if `d` describes an OD info (typically, `d` has been returned
-by `all_orthogonal_discriminant_infos`) such that `str` occurs in `d[:comment]`,
-and `false` otherwise.
-
-# Examples
-```jldoctest
-julia> length(all_orthogonal_discriminant_infos(identifier => "A5", comment_matches => "ev"))
-2
-
-julia> length(all_orthogonal_discriminant_infos(identifier => "A5", comment_matches => "AGR"))
-3
-```
-"""
-function comment_matches(d::Dict, str::String)
-  @req haskey(d, :comment) "the dictionary has no :comment"
-  return str in d[:comment]
-end
-
-
 # Compare two character fields, by comparing their embeddings.
 function _is_equal_field(emb1, emb2)
   dom1 = domain(emb1)
@@ -286,8 +264,6 @@ const _OD_filter_attrs = Dict{Any,Tuple{Type, Any, Any}}(
   dim => (Union{_IntOrIntVec, Function}, dim, nothing),
   orthogonal_discriminant =>
     (Union{String, Vector{String}, Function}, orthogonal_discriminant, nothing),
-  comment_matches =>
-    (Union{String, Vector{String}, Function}, comment_matches, nothing),
 )
 
 
@@ -304,12 +280,12 @@ end
 
 
 @doc raw"""
-    all_orthogonal_discriminant_infos(L...)
+    all_orthogonal_discriminant_infos(L...; comment_matches = nothing)
 
 Return the array of all those entries of the known OD data (see `OD_data`)
-that satisfy the conditions in `L`.
+that satisfy the conditions in `L` and, if given, `comment_matches`.
 
-The following conditions are supported.
+The following conditions are supported in `L`.
 
 - `is_simple` with value `true` or `false`,
   meaning entries only for simple or non-simple groups, respectively,
@@ -341,11 +317,12 @@ The following conditions are supported.
 
 - `orthogonal_discriminant`, with value a string (`"O+"`, `"O-"`, or a string
   that encodes an algebraic integer),
-  meaning entries only with this orthogonal discriminant,
+  meaning entries only with this orthogonal discriminant.
 
-- `comment_matches`, with value a string or a vector of such strings,
-  meaning entries whose comment contains these values;
-  examples are `"ev"`, `"specht"`, `"syl(13)"`.
+The value of `comment_matches` is a string or a vector of strings,
+meaning entries whose comment contains this string
+or at least one of these strings, respectively;
+examples are `"ev"`, `"specht"`, `"syl(13)"`.
 
 For all conditions except the boolean valued ones, also a function can be
 given as value, meaning that all those entries satisfy this condition
@@ -365,9 +342,13 @@ julia> length(all_orthogonal_discriminant_infos(identifier => "A6", characterist
 
 julia> length(all_orthogonal_discriminant_infos(identifier => "A6", characteristic => 2:5))
 5
+
+julia> length(all_orthogonal_discriminant_infos(identifier => "A5"; comment_matches = "ev"))
+2
 ```
 """
-function all_orthogonal_discriminant_infos(L...)
+function all_orthogonal_discriminant_infos(L...;
+    comment_matches::Union{Nothing, String, Vector{String}, Function} = nothing)
   iso = nothing
 
   # scan the given conditions
@@ -532,14 +513,13 @@ function all_orthogonal_discriminant_infos(L...)
         good_od || continue
 
         good_comment = true
-        if haskey(conditions, comment_matches)
+        if comment_matches !== nothing
           comment = entry[end]
-          comment_condition = conditions[comment_matches]
-          if comment_condition isa Function
-            (!comment_condition(comment)) && (good_comment = false)
-          elseif comment_condition isa String
-            (!(comment_condition in comment)) && (good_comment = false)
-          elseif is_empty(intersect(comment, comment_condition))
+          if comment_matches isa Function
+            (!comment_matches(comment)) && (good_comment = false)
+          elseif comment_matches isa String
+            (!(comment_matches in comment)) && (good_comment = false)
+          elseif is_empty(intersect(comment, comment_matches))
             good_comment = false
           end
         end

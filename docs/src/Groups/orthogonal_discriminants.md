@@ -15,7 +15,6 @@ the Oscar book [DEFHJ25](@cite).
 
 ```@docs
 all_orthogonal_discriminant_infos
-comment_matches
 orthogonal_discriminants
 orthogonal_discriminant
 ```

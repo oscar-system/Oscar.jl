@@ -444,7 +444,6 @@ export combinations
 export combinatorial_symmetries
 export comm
 export comm!
-export comment_matches
 export common_components
 export common_refinement
 export comparability_graph

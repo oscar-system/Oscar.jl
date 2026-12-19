@@ -40,6 +40,10 @@
   deg_1 = all_orthogonal_discriminant_infos(degree => 1);
   deg_other = all_orthogonal_discriminant_infos(degree => (x -> x > 1));
   @test length(all_entries) == length(deg_1) + length(deg_other)
+  specht_or_ev = all_orthogonal_discriminant_infos(; comment_matches = ["specht", "ev"])
+  @test specht_or_ev == all_orthogonal_discriminant_infos(;
+                          comment_matches = x -> "specht" in x || "ev" in x)
+  @test length(specht_or_ev) > length(all_orthogonal_discriminant_infos(; comment_matches = "specht"))
   @test deg_1 == all_orthogonal_discriminant_infos(degree => [1]);
 end
 
@@ -136,7 +140,7 @@ X_5 1  ?  +  2 -2  .  .  .
 @testset "compute via the Atlas of Group Representations" begin
 #TODO: How can we test functions that need web access?
 #  # Check equality of positive results in small cases.
-#  l = all_orthogonal_discriminant_infos(comment_matches => "AGR", dim => 1:8);
+#  l = all_orthogonal_discriminant_infos(dim => 1:8; comment_matches = "AGR");
 #  for entry in l
 #    chi = Oscar.character_of_entry(entry)
 #    comp = Oscar.orthogonal_discriminant_from_atlas_group(chi)
@@ -179,12 +183,12 @@ end
 
   @test_throws ArgumentError f(5, 2, 1)
 
-  for entry in all_orthogonal_discriminant_infos(comment_matches => "order")
+  for entry in all_orthogonal_discriminant_infos(; comment_matches = "order")
     chi = Oscar.character_of_entry(entry)
     @test Oscar.orthogonal_discriminant_from_order(chi) == (true, entry[:valuestring])
   end
   for entry in all_orthogonal_discriminant_infos(identifier => "A8")
-    if ! comment_matches(entry, "order")
+    if !("order" in entry[:comment])
       chi = Oscar.character_of_entry(entry)
       @test Oscar.orthogonal_discriminant_from_order(chi) == (false, "")
     end
@@ -192,12 +196,12 @@ end
 end
 
 @testset "eigenvalues" begin
-  for entry in all_orthogonal_discriminant_infos(comment_matches => "ev")
+  for entry in all_orthogonal_discriminant_infos(; comment_matches = "ev")
     chi = Oscar.character_of_entry(entry)
     @test Oscar.orthogonal_discriminant_from_eigenvalues(chi) == (true, entry[:valuestring])
   end
   for entry in all_orthogonal_discriminant_infos(identifier => "A8")
-    if ! comment_matches(entry, "ev")
+    if !("ev" in entry[:comment])
       chi = Oscar.character_of_entry(entry)
       @test Oscar.orthogonal_discriminant_from_eigenvalues(chi) == (false, "")
     end
@@ -205,12 +209,12 @@ end
 end
 
 @testset "Specht modules" begin
-  for entry in all_orthogonal_discriminant_infos(comment_matches => "specht")
+  for entry in all_orthogonal_discriminant_infos(; comment_matches = "specht")
     chi = Oscar.character_of_entry(entry)
     @test Oscar.orthogonal_discriminant_for_specht_module(chi) == (true, entry[:valuestring])
   end
   for entry in all_orthogonal_discriminant_infos(identifier => "A8")
-    if ! comment_matches(entry, "specht")
+    if !("specht" in entry[:comment])
       chi = Oscar.character_of_entry(entry)
       @test Oscar.orthogonal_discriminant_for_specht_module(chi) == (false, "")
     end
@@ -219,8 +223,8 @@ end
 
 @testset "p-groups" begin
   rx = r"syl\((?<p>\d+)\)"
-  info = all_orthogonal_discriminant_infos(characteristic => 0,
-                 comment_matches => (x -> any(startswith("syl"), x)))
+  info = all_orthogonal_discriminant_infos(characteristic => 0;
+                 comment_matches = (x -> any(startswith("syl"), x)))
   for entry in info[1:100]
     chi = Oscar.character_of_entry(entry)
     c = filter(startswith("syl"), entry[:comment])
