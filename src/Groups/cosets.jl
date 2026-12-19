@@ -52,8 +52,10 @@ end
 """
     right_coset(H::Group, g::GAPGroupElem)
     *(H::Group, g::GAPGroupElem)
+    right_coset(H::Union{FinGenAbGroup, FinGenAbGroupHom}, g::FinGenAbGroupElem)
 
 Return the coset `Hg`.
+See [`GroupCoset`](@ref) for subgroups of groups of type `FinGenAbGroup`.
 
 # Examples
 ```jldoctest
@@ -81,8 +83,10 @@ end
 """
     left_coset(H::Group, g::GAPGroupElem)
     *(g::GAPGroupElem, H::Group)
+    left_coset(H::Union{FinGenAbGroup, FinGenAbGroupHom}, g::FinGenAbGroupElem)
 
 Return the coset `gH`.
+See [`GroupCoset`](@ref) for subgroups of groups of type `FinGenAbGroup`.
 !!! note
     Since GAP supports right cosets only, the underlying GAP object of
     `left_coset(H,g)`, if assigned, is the right coset `H^(g^-1) * g`.
@@ -273,8 +277,10 @@ is_bicoset(C::GroupCoset) = GAPWrap.IsBiCoset(GapObj(C))
 
 """
     right_cosets(G::GAPGroup, H::GAPGroup; check::Bool=true)
+    right_cosets(G::FinGenAbGroup, H::Union{FinGenAbGroup, FinGenAbGroupHom}; check::Bool=true)
 
 Return the G-set that describes the right cosets of `H` in `G`.
+See [`GroupCoset`](@ref) for subgroups of groups of type `FinGenAbGroup`.
 
 If `check == false`, do not check whether `H` is a subgroup of `G`.
 
@@ -299,6 +305,18 @@ julia> collect(rc)
  Right coset of H with representative (1,4)
  Right coset of H with representative (1,4,2)
  Right coset of H with representative (1,4,3)
+
+julia> A = abelian_group([2, 4]);
+
+julia> B, emb = sub(A, [A[2]]);
+
+julia> collect(right_cosets(A, B))
+2-element Vector{GroupCoset{FinGenAbGroup, FinGenAbGroup, FinGenAbGroupElem}}:
+ Right coset of B with representative [0, 0]
+ Right coset of B with representative [1, 0]
+
+julia> length(right_cosets(A, emb))
+2
 ```
 """
 function right_cosets(G::GAPGroup, H::GAPGroup; check::Bool=true)
@@ -307,8 +325,10 @@ end
 
 """
     left_cosets(G::GAPGroup, H::GAPGroup; check::Bool=true)
+    left_cosets(G::FinGenAbGroup, H::Union{FinGenAbGroup, FinGenAbGroupHom}; check::Bool=true)
 
 Return the G-set that describes the left cosets of `H` in `G`.
+See [`GroupCoset`](@ref) for subgroups of groups of type `FinGenAbGroup`.
 
 If `check == false`, do not check whether `H` is a subgroup of `G`.
 
@@ -436,11 +456,14 @@ subgroup(T::SubgroupTransversal) = T.H
 
 """
     right_transversal(G::GAPGroup, H::GAPGroup; check::Bool=true)
+    right_transversal(G::FinGenAbGroup, H::Union{FinGenAbGroup, FinGenAbGroupHom}; check::Bool=true)
 
 Return a vector containing a complete set of representatives for
 the right cosets of `H` in `G`.
-This vector is not mutable, and it does not store its entries explicitly,
+For `G` of type `GAPGroup`,
+this vector is not mutable, and it does not store its entries explicitly,
 they are created anew with each access to the transversal.
+See [`GroupCoset`](@ref) for subgroups of groups of type `FinGenAbGroup`.
 
 If `check == false`, do not check whether `H` is a subgroup of `G`.
 
@@ -478,11 +501,14 @@ end
 
 """
     left_transversal(G::GAPGroup, H::GAPGroup; check::Bool=true)
+    left_transversal(G::FinGenAbGroup, H::Union{FinGenAbGroup, FinGenAbGroupHom}; check::Bool=true)
 
 Return a vector containing a complete set of representatives for
 the left cosets for `H` in `G`.
-This vector is not mutable, and it does not store its entries explicitly,
+For `G` of type `GAPGroup`,
+this vector is not mutable, and it does not store its entries explicitly,
 they are created anew with each access to the transversal.
+See [`GroupCoset`](@ref) for subgroups of groups of type `FinGenAbGroup`.
 
 If `check == false`, do not check whether `H` is a subgroup of `G`.
 
@@ -605,8 +631,10 @@ end
 """
     double_coset(H::Group, x::GAPGroupElem, K::Group)
     *(H::Group, x::GAPGroupElem, K::Group)
+    double_coset(H::Union{FinGenAbGroup, FinGenAbGroupHom}, x::FinGenAbGroupElem, K::Union{FinGenAbGroup, FinGenAbGroupHom})
 
 Return the double coset `HxK`.
+See [`GroupCoset`](@ref) for subgroups of groups of type `FinGenAbGroup`.
 
 # Examples
 ```jldoctest
@@ -640,9 +668,11 @@ Base.:*(H::GAPGroup, g::GAPGroupElem, K::GAPGroup) = double_coset(H,g,K)
 
 """
     double_cosets(G::GAPGroup, H::GAPGroup, K::GAPGroup; check::Bool=true)
+    double_cosets(G::FinGenAbGroup, H::Union{FinGenAbGroup, FinGenAbGroupHom}, K::Union{FinGenAbGroup, FinGenAbGroupHom}; check::Bool=true)
 
 Return a vector of all the double cosets `HxK` for `x` in `G`.
 If `check == false`, do not check whether `H` and `K` are subgroups of `G`.
+See [`GroupCoset`](@ref) for subgroups of groups of type `FinGenAbGroup`.
 
 # Examples
 ```jldoctest
@@ -943,3 +973,137 @@ function Base.iterate(G::GroupDoubleCoset, state)
   i = GAPWrap.NextIterator(state)::GapObj
   return group_element(G.G, i), state
 end
+
+
+################################################################################
+#
+#  Cosets in groups of type `FinGenAbGroup`
+#
+#  Each (double) coset stores the embedding of its acting subgroup into `G`,
+#  see the docstring of `GroupCoset`.
+#  Left and right cosets contain the same elements; they are distinguished
+#  only for compatibility with `GAPGroup`.
+#
+################################################################################
+
+const _FinGenAbSubgroup = Union{FinGenAbGroup, FinGenAbGroupHom}
+
+# `is_subgroup` throws an `ErrorException` if Hecke's subgroup lattice knows
+# no common overgroup of `H` and `G`.
+function _embedding_into(H::FinGenAbGroup, G::FinGenAbGroup; check::Bool = true)
+  @req Hecke.can_map_into_overstructure(Hecke.GroupLattice, H, G)[1] "no embedding of H into G is known, use a monomorphism into G instead of H"
+  fl, emb = is_subgroup(H, G)
+  @req fl "H is not a subgroup of G"
+  return emb
+end
+
+function _embedding_into(m::FinGenAbGroupHom, G::FinGenAbGroup; check::Bool = true)
+  @req codomain(m) === G "the codomain of the map is not G"
+  check && @req is_injective(m) "the map is not injective"
+  return m
+end
+
+_in_image(g::FinGenAbGroupElem, emb::FinGenAbGroupHom) = has_preimage_with_preimage(emb, g)[1]
+
+function _same_image(f::FinGenAbGroupHom, g::FinGenAbGroupHom)
+  codomain(f) === codomain(g) || return false
+  return all(x -> _in_image(f(x), g), gens(domain(f))) &&
+         all(x -> _in_image(g(x), f), gens(domain(g)))
+end
+
+# Return the embedding of the sum of the images of `f` and `g`.
+function _sum_embedding(f::FinGenAbGroupHom, g::FinGenAbGroupHom)
+  gensS = vcat(map(f, gens(domain(f))), map(g, gens(domain(g))))
+  return sub(codomain(f), gensS, false)[2]
+end
+
+# Return a transversal of the image of `emb` in its codomain.
+function _transversal(emb::FinGenAbGroupHom)
+  Q, p = quo(codomain(emb), emb, false)
+  @req is_finite(Q) "the subgroup has infinite index"
+  return [preimage(p, q) for q in Q]
+end
+
+right_coset(H::_FinGenAbSubgroup, g::FinGenAbGroupElem) = GroupCoset(_embedding_into(H, parent(g)), g, :right)
+
+left_coset(H::_FinGenAbSubgroup, g::FinGenAbGroupElem) = GroupCoset(_embedding_into(H, parent(g)), g, :left)
+
+is_bicoset(C::GroupCoset{FinGenAbGroup}) = true
+
+function ==(C1::GroupCoset{FinGenAbGroup}, C2::GroupCoset{FinGenAbGroup})
+  C1 === C2 && return true
+  (C1.side == C2.side && _same_image(C1.emb, C2.emb)) || return false
+  return _in_image(representative(C1) - representative(C2), C1.emb)
+end
+
+Base.in(g::FinGenAbGroupElem, C::GroupCoset{FinGenAbGroup}) = _in_image(g - representative(C), C.emb)
+
+order(::Type{T}, C::GroupCoset{FinGenAbGroup}) where T <: IntegerUnion = order(T, acting_group(C))
+
+function Base.rand(rng::Random.AbstractRNG, C::GroupCoset{FinGenAbGroup})
+  return representative(C) + C.emb(rand(rng, acting_group(C)))
+end
+
+Base.iterate(C::GroupCoset{FinGenAbGroup}) = _iterate_coset(C, iterate(domain(C.emb)))
+
+Base.iterate(C::GroupCoset{FinGenAbGroup}, state) = _iterate_coset(C, iterate(domain(C.emb), state))
+
+Base.iterate(C::GroupDoubleCoset{FinGenAbGroup}) = _iterate_coset(C, iterate(domain(C.emb)))
+
+Base.iterate(C::GroupDoubleCoset{FinGenAbGroup}, state) = _iterate_coset(C, iterate(domain(C.emb), state))
+
+function _iterate_coset(C::Union{GroupCoset{FinGenAbGroup}, GroupDoubleCoset{FinGenAbGroup}}, next)
+  next === nothing && return nothing
+  return representative(C) + C.emb(next[1]), next[2]
+end
+
+function right_cosets(G::FinGenAbGroup, H::_FinGenAbSubgroup; check::Bool = true)
+  emb = _embedding_into(H, G; check)
+  cosets = [GroupCoset(emb, t, :right) for t in _transversal(emb)]
+  return GSetByElements(G, _act_on_right_coset, cosets; closed = true, check = false)
+end
+
+function left_cosets(G::FinGenAbGroup, H::_FinGenAbSubgroup; check::Bool = true)
+  emb = _embedding_into(H, G; check)
+  cosets = [GroupCoset(emb, t, :left) for t in _transversal(emb)]
+  return GSetByElements(G, _act_on_left_coset, cosets; closed = true, check = false)
+end
+
+# additive analogues of `action_function(::GSetBySubgroupTransversal)`
+_act_on_right_coset(C::GroupCoset{FinGenAbGroup}, g::FinGenAbGroupElem) = GroupCoset(C.emb, representative(C) + g, :right)
+
+_act_on_left_coset(C::GroupCoset{FinGenAbGroup}, g::FinGenAbGroupElem) = GroupCoset(C.emb, representative(C) - g, :left)
+
+right_transversal(G::FinGenAbGroup, H::_FinGenAbSubgroup; check::Bool = true) = _transversal(_embedding_into(H, G; check))
+
+left_transversal(G::FinGenAbGroup, H::_FinGenAbSubgroup; check::Bool = true) = _transversal(_embedding_into(H, G; check))
+
+function double_coset(H::_FinGenAbSubgroup, g::FinGenAbGroupElem, K::_FinGenAbSubgroup)
+  G = parent(g)
+  embH = _embedding_into(H, G)
+  embK = _embedding_into(K, G)
+  return GroupDoubleCoset(domain(embH), domain(embK), g, _sum_embedding(embH, embK))
+end
+
+function double_cosets(G::FinGenAbGroup, H::_FinGenAbSubgroup, K::_FinGenAbSubgroup; check::Bool = true)
+  embH = _embedding_into(H, G; check)
+  embK = _embedding_into(K, G; check)
+  emb = _sum_embedding(embH, embK)
+  return [GroupDoubleCoset(domain(embH), domain(embK), t, emb) for t in _transversal(emb)]
+end
+
+function ==(C1::GroupDoubleCoset{FinGenAbGroup}, C2::GroupDoubleCoset{FinGenAbGroup})
+  C1 === C2 && return true
+  _same_image(C1.emb, C2.emb) || return false
+  return _in_image(representative(C1) - representative(C2), C1.emb)
+end
+
+Base.in(g::FinGenAbGroupElem, C::GroupDoubleCoset{FinGenAbGroup}) = _in_image(g - representative(C), C.emb)
+
+order(::Type{T}, C::GroupDoubleCoset{FinGenAbGroup}) where T <: IntegerUnion = order(T, domain(C.emb))
+
+function Base.rand(rng::Random.AbstractRNG, C::GroupDoubleCoset{FinGenAbGroup})
+  return representative(C) + C.emb(rand(rng, domain(C.emb)))
+end
+
+Base.IteratorSize(::Type{<:GroupDoubleCoset{FinGenAbGroup}}) = Base.HasLength()
