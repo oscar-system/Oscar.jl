@@ -31,7 +31,7 @@ end
 
 """
     solve_numerical(I::MPolyIdeal{<:MPolyRingElem{<:Union{QQFieldElem, QQBarFieldElem}}}; show_progress=false, args...)
-    solve_numerical(I::MPolyIdeal{<:MPolyRingElem{<:Union{QQFieldElem, QQBarFieldElem}}}; show_progress=false, args...)
+    solve_numerical(I::Vector{<:MPolyRingElem{<:Union{QQFieldElem, QQBarFieldElem}}}; show_progress=false, args...)
 
 Call `HomotopyContinuation.solve` on the `HomotopyContinuation.System` derived
 from `I` forwarding all `args`.
