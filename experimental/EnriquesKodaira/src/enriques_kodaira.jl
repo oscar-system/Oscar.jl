@@ -2,12 +2,12 @@
 # Enriques-Kodaira classification of surfaces
 #############################################
 
+
 # A. Find canonical module via projection to P^3.
 #    This is an alternative to the usual Ext computation
 #    (see the function canonical_module). It will be
 #    used in cases of larger codimension.
 ########################################################
-
 function canonical_module_projection(X::AbsProjectiveVariety)
     I = defining_ideal(X)
     S = base_ring(I)
@@ -18,24 +18,40 @@ function canonical_module_projection(X::AbsProjectiveVariety)
     K = coefficient_ring(S)
     vars_S = gens(S)
 
-    # 1 & 2. Find a sparse invertible coordinate change so projection to P^3 is finite
     T = identity_matrix(K, n + 1)
-    T_inv = identity_matrix(K, n + 1)
     I_proj = I
     f_in_S = zero(S)
+    S_fib, z = graded_polynomial_ring(K, :z => 1:(n - 3))
+    to_fib = hom(S, S_fib, vcat([zero(S_fib) for _ in 1:4], z))
+    I_fib = ideal(S_fib, elem_type(S_fib)[])
     found_projection = false
 
     for attempt in 1:10
         if attempt == 1
             T = identity_matrix(K, n + 1)
-            T_inv = identity_matrix(K, n + 1)
-        elseif attempt  0
+        else
+            T = identity_matrix(K, n + 1)
+            for i in 1:(n + 1), j in 1:(n + 1)
+                if i != j
+                    T[i, j] = K(rand(-5:5))
+                end
+            end
+            while iszero(det(T))
+                T += one(K)
+            end
+        end
+
+        phi = hom(S, S, [sum(T[i, j] * vars_S[j] for j in 1:(n + 1)) for i in 1:(n + 1)])
+        I_proj = phi(I)
+
+        # Algebraic disjointness & finiteness test: projection center V(x_0..x_3) misses X iff dim(I_fib) <= 0
+        I_fib = to_fib(I_proj)
+        if dim(I_fib) > 0
             continue
         end
 
         I_elim = eliminate(I_proj, vars_S[5:(n + 1)])
-        elim_gens = [g for g in gens(I_elim) if !iszero(g)]
-
+        elim_gens = minimal_generating_set(I_elim)
         if length(elim_gens) == 1
             f_in_S = first(elim_gens)
             found_projection = true
@@ -47,6 +63,7 @@ function canonical_module_projection(X::AbsProjectiveVariety)
         return canonical_module(X)
     end
 
+    T_inv = inv(T)
     phi_inv = hom(S, S, [sum(T_inv[i, j] * vars_S[j] for j in 1:(n + 1)) for i in 1:(n + 1)])
 
     P3, y = graded_polynomial_ring(K, :y => 0:3)
@@ -55,15 +72,13 @@ function canonical_module_projection(X::AbsProjectiveVariety)
     d = total_degree(f)
     A, _ = quo(P3, ideal(P3, [f]))
 
-    # 3. Standard monomial basis {m_1, ..., m_r} in x_4..x_n of the fiber R_proj / (x_0..x_3)
-    S_fib, z = graded_polynomial_ring(K, :z => 1:(n - 3))
-    to_fib = hom(S, S_fib, vcat([zero(S_fib) for _ in 1:4], z))
-    gb_fib = groebner_basis(to_fib(I_proj))
+    # 3. Build standard monomial basis of the zero-dimensional fiber (no fixed degree cutoff)
+    gb_fib = groebner_basis(I_fib)
     lm_fib = ideal(S_fib, [leading_monomial(g) for g in gb_fib])
 
     std_mons = elem_type(S)[one(S)]
     deg_cur = 1
-    while deg_cur <= 200
+    while true
         added = 0
         for m in monomials_of_degree(S_fib, deg_cur)
             if !(m in lm_fib)
@@ -74,7 +89,7 @@ function canonical_module_projection(X::AbsProjectiveVariety)
         added == 0 && break
         deg_cur += 1
     end
-    @assert deg_cur <= 200 "Fiber is not zero-dimensional; retry with a new coordinate change."
+
     r = length(std_mons)
     std_mon_idx = Dict(m => idx for (idx, m) in enumerate(std_mons))
     gen_degs_R = [degree(Int, m) for m in std_mons]
@@ -92,7 +107,7 @@ function canonical_module_projection(X::AbsProjectiveVariety)
         push!(fib_lifts, (lm_z, rel_poly))
     end
 
-    # Express h ∈ S in the A-span of std_mons
+    # Express h ∈ S in the A-span of std_mons via exact fiber Gröbner reduction
     function coeffs_over_A(h)
         cur = h
         while true
@@ -110,7 +125,7 @@ function canonical_module_projection(X::AbsProjectiveVariety)
                             break
                         end
                     end
-                    @assert reduced_step "No fiber relation divides $z_part."
+                    !reduced_step && return nothing
                     break
                 end
             end
@@ -122,7 +137,9 @@ function canonical_module_projection(X::AbsProjectiveVariety)
             exps = exponent_vector(mon, 1)
             y_part = prod(y[i]^exps[i] for i in 1:4)
             z_part = prod(vars_S[i]^exps[i] for i in 5:(n + 1))
-            row[std_mon_idx[z_part]] += A(c * y_part)
+            idx = get(std_mon_idx, z_part, nothing)
+            idx === nothing && return nothing
+            row[idx] += A(c * y_part)
         end
         return row
     end
@@ -131,23 +148,24 @@ function canonical_module_projection(X::AbsProjectiveVariety)
     mult_mats = [zero_matrix(A, r, r) for _ in 5:(n + 1)]
     for (k_idx, k) in enumerate(5:(n + 1)), i in 1:r
         row = coeffs_over_A(vars_S[k] * std_mons[i])
+        row === nothing && return canonical_module(X)
         for j in 1:r
             mult_mats[k_idx][i, j] = row[j]
         end
     end
 
-    # 6. Collect all A-relations among std_mons
-    rel_rows = Vector{Vector{elem_type(A)}}()
+    # 6. Collect all A-relations among std_mons by evaluating generators of I_proj at x_k -> M_k
+    rel_rows = Vector{elem_type(A)}[]
     rel_degs = Int[]
 
-    for g in [gen(I_proj, idx) for idx in 1:ngens(I_proj) if !iszero(gen(I_proj, idx))]
+    for g in minimal_generating_set(I_proj)
         g_mat = zero_matrix(A, r, r)
         for (c, mon) in zip(coefficients(g), monomials(g))
             exps = exponent_vector(mon, 1)
             y_coeff = A(c * prod(y[i]^exps[i] for i in 1:4))
             term_mat = identity_matrix(A, r)
             for k_idx in 1:(n - 3)
-                if exps[4 + k_idx] > 0
+                if !iszero(exps[4 + k_idx])
                     term_mat = term_mat * (mult_mats[k_idx]^exps[4 + k_idx])
                 end
             end
@@ -162,10 +180,25 @@ function canonical_module_projection(X::AbsProjectiveVariety)
         end
     end
 
+    for a in 1:(n - 3), b in (a + 1):(n - 3)
+        comm = mult_mats[a] * mult_mats[b] - mult_mats[b] * mult_mats[a]
+        for i in 1:r
+            row = [comm[i, j] for j in 1:r]
+            if !all(iszero, row)
+                push!(rel_rows, row)
+                push!(rel_degs, gen_degs_R[i] + 2)
+            end
+        end
+    end
+
     F0_A = graded_free_module(A, gen_degs_R)
-    F1_A = graded_free_module(A, rel_degs)
-    rel_mat_A = matrix(A, length(rel_rows), r, reduce(vcat, rel_rows))
-    R_mod_A, _ = cokernel(hom(F1_A, F0_A, rel_mat_A))
+    if isempty(rel_rows)
+        R_mod_A = F0_A
+    else
+        F1_A = graded_free_module(A, rel_degs)
+        rel_mat_A = matrix(A, length(rel_rows), r, reduce(vcat, rel_rows))
+        R_mod_A, _ = cokernel(hom(F1_A, F0_A, rel_mat_A))
+    end
 
     # 7. Compute ω_R ≅ Hom_A(R, A(d - 4)) as a graded A-module
     omega_A = graded_free_module(A, [4 - d])
@@ -183,16 +216,15 @@ function canonical_module_projection(X::AbsProjectiveVariety)
     # Pre-extract matrix(phi_j) for each generator j of G0_A
     phi_mats = [matrix(to_hom_A(min_to_omega(d0_A(gens(G0_A)[j])))) for j in 1:s]
 
-    # 8. Lift A-relations and adjoin x_k action relations directly via Mk * matrix(phi_j)
-    R_proj, _ = quo(S, I_proj)
+    # 8. Lift A-relations and adjoin x_k action relations directly over S = base_ring(I)
     lift_P3_to_S = hom(P3, S, vars_S[1:4])
-    R_rel_rows = Vector{Vector{elem_type(R_proj)}}()
-    R_rel_degs = Int[]
+    S_rel_rows = Vector{elem_type(S)}[]
+    S_rel_degs = Int[]
 
     M_pres_A = matrix(d1_A)
     for i in 1:nrows(M_pres_A)
-        push!(R_rel_rows, [R_proj(lift_P3_to_S(lift(M_pres_A[i, j]))) for j in 1:s])
-        push!(R_rel_degs, degree(Int, gens(G1_A)[i]))
+        push!(S_rel_rows, [lift_P3_to_S(lift(M_pres_A[i, j])) for j in 1:s])
+        push!(S_rel_degs, degree(Int, gens(G1_A)[i]))
     end
 
     for (k_idx, k) in enumerate(5:(n + 1))
@@ -203,22 +235,32 @@ function canonical_module_projection(X::AbsProjectiveVariety)
             img_in_omega = preimage(to_hom_A, target_hom)
             lift_G0 = preimage(d0_A, preimage(min_to_omega, img_in_omega))
 
-            row_R = [-R_proj(lift_P3_to_S(lift(lift_G0[l]))) for l in 1:s]
-            row_R[j] += R_proj(vars_S[k])
-            push!(R_rel_rows, row_R)
-            push!(R_rel_degs, omega_degs[j] + 1)
+            row_S = [-lift_P3_to_S(lift(lift_G0[l])) for l in 1:s]
+            row_S[j] += vars_S[k]
+            push!(S_rel_rows, row_S)
+            push!(S_rel_degs, omega_degs[j] + 1)
         end
     end
 
-    # 9. Transform back to original coordinates of R = S/I
-    R, _ = quo(S, I)
-    F0_R = graded_free_module(R, omega_degs)
-    F1_R = graded_free_module(R, R_rel_degs)
-    M_R_entries = [R(phi_inv(lift(R_rel_rows[i][j]))) for i in 1:length(R_rel_rows), j in 1:s]
-    M_R = matrix(R, length(R_rel_rows), s, M_R_entries)
-    omega_R, _ = cokernel(hom(F1_R, F0_R, M_R))
+    # Adjoin I_proj * F0_S so omega_S is annihilated by I_proj and prunes cleanly over S
+    for g in minimal_generating_set(I_proj)
+        g_deg = degree(Int, g)
+        for j in 1:s
+            row_S = zeros(S, s)
+            row_S[j] = g
+            push!(S_rel_rows, row_S)
+            push!(S_rel_degs, omega_degs[j] + g_deg)
+        end
+    end
 
-    return omega_R
+    # 9. Transform back to original coordinates of S = base_ring(I) and minimize over S
+    F0_S = graded_free_module(S, omega_degs)
+    F1_S = graded_free_module(S, S_rel_degs)
+    M_Sproj = matrix(S, length(S_rel_rows), s, reduce(vcat, S_rel_rows))
+    M_S = map_entries(e -> phi_inv(e), M_Sproj)
+
+    omega_S, _ = cokernel(hom(F1_S, F0_S, M_S))
+    return prune(omega_S)
 end
 
 # B. Helper function
@@ -342,10 +384,9 @@ function pluricanonical_divisor_ideal(cache::PlurigenusCache, m::Int)
 end
 
 # 7.
-function Ksquare(cache::PlurigenusCache, chi::Int)
+function Ksquare(cache::PlurigenusCache, chi::Int, P_OX)
     shift = 2 * cache.a
     L2 = get_saturated_ideal!(cache, 2)
-    P_OX = hilbert_polynomial(quo(cache.S, cache.IX)[1])
     P_quot = hilbert_polynomial(quo(cache.S, L2)[1])
     P_untwisted = P_OX - P_quot
     t = gen(parent(P_OX))
@@ -358,10 +399,10 @@ end
 
 # 1. Optimized is_bielliptic using precomputed invariants and early exits
 function is_bielliptic(cache::PlurigenusCache, q::Int, K2::Int, P::Vector{Int})
-    # Fail-fast on irregularity
+    # 1. Fail-fast on irregularity
     q != 1 && return false
 
- # Filter against the 4 valid (P_1, ..., P_6) bielliptic tuples
+    # 2. Filter against the 4 valid (P_1, ..., P_6) bielliptic tuples
     P_tup = Tuple(P)
     valid_tuples = (
         (0, 1, 0, 1, 0, 1), # m = 2
@@ -371,19 +412,28 @@ function is_bielliptic(cache::PlurigenusCache, q::Int, K2::Int, P::Vector{Int})
     )
     !(P_tup in valid_tuples) && return false
 
-    # Inspect unique section in |m K_X|
+    # 3. Inspect unique effective divisor D_m in |m K_X|
     m = findfirst(==(1), P)
-    I_Dm = pluricanonical_divisor_ideal(cache, m)
+    I_curr = saturation(pluricanonical_divisor_ideal(cache, m))
 
-    # Empty divisor => m K_X ~ 0 => Bielliptic
-    is_one(I_Dm) && return true
+    # Empty divisor => m K_X ~ 0 => Minimal bielliptic
+    is_one(I_curr) && return true
 
-    # Minimal model (K^2 == 0) with non-empty D_m cannot consist solely of (-1)-curves
+    # Minimal model (K^2 == 0) with non-empty D_m cannot be bielliptic
     K2 == 0 && return false
 
-    # Non-minimal case: verify all components are rational exceptional curves
-    for P_comp in minimal_primes(I_Dm)
-        Oscar._arithmetic_genus(P_comp) != 0 && return false
+    # 4. Peel off m * Supp(D) iteratively over the base field k (no k_bar needed).
+    # X is bielliptic iff D_m = m * Delta as divisors (every geometric component has
+    # multiplicity divisible by m), which holds iff every peeling step leaves remainder >= 0.
+    while !is_one(I_curr)
+        J_red = saturation(radical(I_curr))
+        J_m = saturation(J_red^m+I)
+
+        # Every geometric component must appear with multiplicity >= m
+        !is_subset(I_curr, J_m) && return false
+
+        # Subtract m * Supp(D_curr) from D_curr via ideal quotient
+        I_curr = saturation(quotient(I_curr, J_m))
     end
 
     return true
@@ -395,8 +445,16 @@ end
 
 Given a smooth, projective variety `X` in characteristic 0, return the Enriques-Kodaira type of `X`.
 
+In particular, return the basic invariants and the first six plurigenera of `X`.
+
+!!! note
+    The function computes the most basic invariants and proceeds then by successively computing the first six plurigenera $P_1, ..., P_6$ if all are needed. In the output, we write -1 for each $P_m$ which was neither needed nor could it directly be inferred from the computed data. For example, the Castelnuovo criterion states that `X` is rational iff both the irregularity $q$ and $P_2$ are zero. So only $P_1$ and $P_2$ are needed. On the other hand, all plurigenera of a rational surface are known to be zero.
+
 !!! note
     The function does not check smoothness. If you are uncertain, enter `is_smooth(X)` first.
+
+!!! warning
+    In algebraic geometry experiments which actually aim at finding or studying particular examples over $\mathbb C$, it is often convenient to first work over a finite field to speed up computations. Once promising examples and/or geometric evidence have been found, and no theoretical argument is known for deducing the corresponding results in characteristic zero, one has to verify the results by computations in characteristic zero. The implementation discussed here is based on surface theory over  $\mathbb C$ (on the computer, the surfaces are defined over an exact subfield of $\mathbb C$ which can be handled by OSCAR). In order to allow for experiments in finite characteristic in first tests, we do not force a characteristic-zero restriction. Note, however, that surface theory behaves differently in finite characteristic. So working with an algorithm based on characteristic zero theory does not allow us to draw conclusions with respect to surface classification in finite characteristic.
 
 # Examples
 
@@ -407,7 +465,7 @@ Projective variety
 defined by ideal with 4 generators
 
 julia> L = Oscar.enriques_kodaira(X)
-(kodaira_dim = -Inf, class = "rational", invariants = (pg = 0, q = 0, chi = 1, K2 = -1, KH = -2, deg = 6, pi = 3), plurigenera = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+(kodaira_dim = -Inf, class = "rational", invariants = (pg = 0, q = 0, chi = 1, K2 = -1, KH = -2, deg = 6, pi = 3), plurigenera = [0, 0, 0, 0, 0, 0])
 
 ```
 
@@ -418,7 +476,7 @@ Projective variety
 defined by ideal with 10 generators
 
 julia> L = Oscar.enriques_kodaira(X)
-(kodaira_dim = -Inf, class = "ruled surface over curve of genus 1", invariants = (pg = 0, q = 1, chi = 0, K2 = 0, KH = -5, deg = 5, pi = 1), plurigenera = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+(kodaira_dim = -Inf, class = "ruled surface over curve of genus 1", invariants = (pg = 0, q = 1, chi = 0, K2 = 0, KH = -5, deg = 5, pi = 1), plurigenera = [0, 0, 0, 0, 0, 0])
 ```
 
 ```jldoctest
@@ -428,8 +486,7 @@ Projective variety
 defined by ideal with 15 generators
 
 julia> L = Oscar.enriques_kodaira(X)
-(kodaira_dim = 0, class = "enriques", invariants = (pg = 0, q = 0, chi = 1, K2 = -1, KH = 1, deg = 9, pi = 6), plurigenera = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
-
+(kodaira_dim = 0, class = "enriques", invariants = (pg = 0, q = 0, chi = 1, K2 = -1, KH = 1, deg = 9, pi = 6), plurigenera = [0, 1, 0, 1, 0, 1])
 ```
 
 ```jldoctest
@@ -439,7 +496,7 @@ Projective variety
 defined by ideal with 6 generators
 
 julia> L = Oscar.enriques_kodaira(X)
-(kodaira_dim = 0, class = "K3", invariants = (pg = 1, q = 0, chi = 2, K2 = -5, KH = 5, deg = 9, pi = 8), plurigenera = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+(kodaira_dim = 0, class = "K3", invariants = (pg = 1, q = 0, chi = 2, K2 = -5, KH = 5, deg = 9, pi = 8), plurigenera = [1, 1, 1, 1, 1, 1])
 
 ```
 
@@ -450,7 +507,7 @@ Projective variety
 defined by ideal with 19 generators
 
 julia> L = Oscar.enriques_kodaira(X)
-(kodaira_dim = 0, class = "abelian", invariants = (pg = 1, q = 2, chi = 0, K2 = 0, KH = 0, deg = 10, pi = 6), plurigenera = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+(kodaira_dim = 0, class = "abelian", invariants = (pg = 1, q = 2, chi = 0, K2 = 0, KH = 0, deg = 10, pi = 6), plurigenera = [1, 1, 1, 1, 1, 1])
 
 ```
 
@@ -461,7 +518,7 @@ Projective variety
 defined by ideal with 26 generators
 
 julia> Oscar.enriques_kodaira(X)
-(kodaira_dim = 0, class = "bielliptic", invariants = (pg = 0, q = 1, chi = 0, K2 = 0, KH = 0, deg = 10, pi = 6), plurigenera = (0, 0, 1, 0, 0, 1))
+(kodaira_dim = 0, class = "bielliptic", invariants = (pg = 0, q = 1, chi = 0, K2 = 0, KH = 0, deg = 10, pi = 6), plurigenera = [0, 0, 1, 0, 0, 1])
 
 ```
 
@@ -472,7 +529,8 @@ Projective variety
 defined by ideal with 3 generators
 
 julia> L = Oscar.enriques_kodaira(X)
-(kodaira_dim = 1, class = "properly elliptic", invariants = (pg = 2, q = 0, chi = 3, K2 = 0, KH = 3, deg = 7, pi = 6), plurigenera = (2, 3, 4, 5, 6, 7))
+(kodaira_dim = 1, class = "properly elliptic", invariants = (pg = 2, q = 0, chi = 3, K2 = 0, KH = 3, deg = 7, pi = 6), plurigenera = [2, 3, 4, 5, -1, 7])
+
 ```
 
 ```jldoctest
@@ -491,10 +549,19 @@ Projective variety
 defined by ideal (x0^5 + x1^5 + x2^5 + x3^5)
 
 julia> L = Oscar.enriques_kodaira(X_min)
-(kodaira_dim = 2, class = "general type", invariants = (pg = 4, q = 0, chi = 5, K2 = 5, KH = 5, deg = 5, pi = 6), plurigenera = [4, 10, 20, 35, 55, 80, 110, 145, 185, 230, 280, 335])
+(kodaira_dim = 2, class = "general type", invariants = (pg = 4, q = 0, chi = 5, K2 = 5, KH = 5, deg = 5, pi = 6), plurigenera = [4, 10, 20, 35, 55, 80])
 ```
 """
 function enriques_kodaira(X::AbsProjectiveVariety)
+    #  We use criteria involving plurigenera and and other invariants.
+    # These are based on classical results on surfaces such as
+    # Bombieri's theorem or Mumford (Kawamata-Viehweg) vanishing.
+    # Kodaira's canonical bundle formula is helpful for
+    # distinguishing the Enriques-Kodaira types of surfaces
+    # with an elliptic fibration.
+    # Note that some of what we do is wrong
+    # in finite characterstic.
+
     I = defining_ideal(X)
     S = base_ring(I)
     @assert is_standard_graded(S)
@@ -518,90 +585,86 @@ function enriques_kodaira(X::AbsProjectiveVariety)
     P1 = plurigenus!(cache, 1)
     q = 1 + P1 - chi
 
-    if p_a <= -2
-        K2 = 8 * (1 - P1)
-        invariants = (pg = P1, q = q, chi = chi, K2 = K2, KH = KH, deg = deg, pi = pi)
+    # 4. P2 & K^2
+    P2 = plurigenus!(cache, 2)
+    K2 = Ksquare(cache, chi, P_A)
+    invariants = (pg = P1, q = q, chi = chi, K2 = K2, KH = KH, deg = deg, pi = pi)
+
+    if p_a <= -2 # Short-cut: Sufficient condition (chi <= -1 => kappa = -Inf)
         return (
             kodaira_dim = -Inf,
             class = "ruled surface over curve of genus $q",
             invariants = invariants,
-            plurigenera = zeros(Int, 12)
+            plurigenera = zeros(Int, 6)
         )
     end
 
-    # 4. P2 & K^2
-    P2 = plurigenus!(cache, 2)
-    K2 = Ksquare(cache, chi)
-    invariants = (pg = P1, q = q, chi = chi, K2 = K2, KH = KH, deg = deg, pi = pi)
-
-    if q == 0 && P2 == 0
+    if q == 0 && P2 == 0 # iff, Castelnuovo rationality criterion
         return (
             kodaira_dim = -Inf,
             class = "rational",
             invariants = invariants,
-            plurigenera = zeros(Int, 12)
+            plurigenera = zeros(Int, 6)
         )
     end
 
-    if q == 0 && P1 == P2 == 1
+     if q == 0 && P1 == P2 == 1 # iff K3
         return (
             kodaira_dim = 0,
             class = "K3",
             invariants = invariants,
-            plurigenera = ones(Int, 12)
+            plurigenera = ones(Int, 6)
         )
     end
 
-    if q == 2 && P1 == P2 == 1
+    if q == 2 && P1 == P2 == 1 # iff abelian, Enriques / Chen-Hacon criterion
         return (
             kodaira_dim = 0,
             class = "abelian",
             invariants = invariants,
-            plurigenera = ones(Int, 12)
+            plurigenera = ones(Int, 6)
         )
     end
 
-    if q == 2 && P1 == 1 && P2 != 1
+    if q == 2 && P1 == 1 && P2 != 1 # Short-cut: Sufficient condition for kappa = 1
         return (
             kodaira_dim = 1,
             class = "properly elliptic",
             invariants = invariants,
-            plurigenera = (P1, P2)
+            plurigenera = [P1, P2, -1, -1, -1, -1]
         )
     end
 
     # 5. P3
     P3 = plurigenus!(cache, 3)
 
-    if P1 == q == 0 && P2 == 1 && P3 == 0
+     if P1 == q == 0 && P2 == 1 && P3 == 0 # iff Enriques; P3 == 0 excludes Dolgachev;
         return (
             kodaira_dim = 0,
             class = "enriques",
             invariants = invariants,
-            plurigenera = ones(Int, 12)
+            plurigenera = [0, 1, 0, 1, 0, 1]
         )
     end
 
-    if P1 == q == 0 && P2 == 1 && P3 != 0
+
+    if P1 == q == 0 && P2 == 1 && P3 != 0 # Sufficient condition for kappa = 1
         return (
             kodaira_dim = 1,
             class = "properly elliptic",
             invariants = invariants,
-            plurigenera = (P1, P2, P3)
+            plurigenera = [P1, P2, P3, -1, -1, -1]
         )
     end
 
-    # 6. P4 & General Type check (skip P5 if P2 <= 1!)
+    # 6. P4 & General Type check (skip comp. of P5 if !xxx)
     P4 = plurigenus!(cache, 4)
 
-    if P2 >= 2
+    if P2 >= 2 && P3>= 4 && P4 >= 7 # xxx; if otherwise, surface not of gen. type
         P5 = plurigenus!(cache, 5)
-        if P5 - P4 - P3 + P2 >= 2
+        if P5 - P4 - P3 + P2 >= 2 # iff for general type
             K2min = P2 - chi
-            plurigenera = [P1, P2, P3, P4, P5]
-            for m in 6:12
-                push!(plurigenera, chi + div(m * (m - 1), 2) * K2min)
-            end
+            plurigenera = [P1, P2, P3, P4, P5 , chi + div(6 * (6 - 1), 2) * K2min]
             return (
                 kodaira_dim = 2,
                 class = "general type",
@@ -610,19 +673,18 @@ function enriques_kodaira(X::AbsProjectiveVariety)
             )
         end
     else
-        # Surface cannot be of general type when P2 <= 1; no need to saturate L5 yet
         P5 = -1
     end
 
     # 7. P6 & Ruled check
     P6 = plurigenus!(cache, 6)
 
-    if P4 == P6 == 0
+    if P4 == P6 == 0 # Enriques criterion for ruled surfaces
         return (
             kodaira_dim = -Inf,
             class = "ruled surface over curve of genus $q",
             invariants = invariants,
-            plurigenera = zeros(Int, 12)
+            plurigenera = zeros(Int, 6)
         )
     end
 
@@ -639,16 +701,15 @@ function enriques_kodaira(X::AbsProjectiveVariety)
             kodaira_dim = 0,
             class = "bielliptic",
             invariants = invariants,
-            plurigenera = (P1, P2, P3, P4, P5, P6)
+            plurigenera = P_vec
         )
     else
-        # If q != 1, P5 was skipped (kept as -1) to save a full saturation step
-        pluri_out = (P5 == -1) ? (P1, P2, P3, P4, missing, P6) : (P1, P2, P3, P4, P5, P6)
+        # Note: If q != 1, P5 was skipped but kept as -1 to save a full saturation step
         return (
             kodaira_dim = 1,
             class = "properly elliptic",
             invariants = invariants,
-            plurigenera = pluri_out
+            plurigenera = [P1, P2, P3, P4, P5, P6]
         )
     end
 end
