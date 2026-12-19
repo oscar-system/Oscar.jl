@@ -146,16 +146,30 @@ end
      Gap_G0 = GapObj(G0)
      @test GAP.Globals.HasNiceMonomorphism(GapObj(G0))
      iso = GAP.Globals.NiceMonomorphism(Gap_G0)
+     @test GAP.Globals.IsPermGroup(GAP.Globals.Range(iso))
      x = GAP.Globals.Product(GAPWrap.GeneratorsOfGroup(Gap_G0))
      img = GAP.Globals.ImagesRepresentative(iso, x)
      @test x == GAP.Globals.PreImagesRepresentative(iso, img)
+     @test length(collect(G0)) == order(G0)
 
      iso = isomorphism(PermGroup, G0)
+     @test order(codomain(iso)) == order(G0)
+
+     # `isomorphism(PermGroup, G1)` uses the reduction also if nothing is known
+     G1 = matrix_group(mats)
+     iso = isomorphism(PermGroup, G1)
+     @test has_attribute(G1, :isomorphic_group_over_fq)
      @test order(codomain(iso)) == order(G0)
    end
 
    G = matrix_group(QQ, 2, dense_matrix_type(QQ)[])
    @test order(Oscar.isomorphic_group_over_finite_field(G)[1]) == 1
+
+   # no reduction is available over the abelian closure
+   K, z = abelian_closure(QQ)
+   G = matrix_group(matrix(K, [z(5) 0; 0 z(5)^-1]))
+   @test GAP.Globals.IsHandledByNiceMonomorphism(GapObj(G))
+   @test order(PermGroup(G)) == 5
 
    @testset "with prescribed minimal characteristic" begin
      G0 = matrix_group(inputs[1])
