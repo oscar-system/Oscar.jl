@@ -17,6 +17,11 @@
   @test length(all_orthogonal_discriminant_infos(is_sporadic_simple, is_simple)) ==
                                length(all_orthogonal_discriminant_infos(is_sporadic_simple))
   @test length(all_orthogonal_discriminant_infos(is_sporadic_simple, ! is_simple)) == 0
+  @test length(all_orthogonal_discriminant_infos(is_simple)) ==
+                               length(all_orthogonal_discriminant_infos(is_simple, is_sporadic_simple)) +
+                               length(all_orthogonal_discriminant_infos(is_simple, ! is_sporadic_simple))
+  @test all_orthogonal_discriminant_infos(! is_simple, ! is_sporadic_simple) ==
+        all_orthogonal_discriminant_infos(! is_simple)
   A5_entries = all_orthogonal_discriminant_infos(identifier => "A5")
   @test length(A5_entries) == 3
   @test length(all_orthogonal_discriminant_infos(identifier => ["A5", "A6"])) ==

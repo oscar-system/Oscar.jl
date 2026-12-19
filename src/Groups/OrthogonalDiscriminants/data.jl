@@ -407,7 +407,7 @@ function all_orthogonal_discriminant_infos(L...;
       names = [(x, x) for x in spor_names]
     elseif simp !== nothing
       if simp
-        names = filter(x -> !(x[1] in spor_simp), names)
+        names = filter(x -> !(x[1] in spor_names), names)
       end
     else
       names = Tuple{String, String}[]
