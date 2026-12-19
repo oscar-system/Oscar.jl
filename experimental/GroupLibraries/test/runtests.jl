@@ -333,6 +333,68 @@ end
     @test_throws ArgumentError find(small_groups_library(), 8; ordered_by=order)
   end
 
+  # every library describes itself, the groups with a given key and single
+  # groups, and cites entries of Oscar's bibliography
+  @testset "information about the data" begin
+    bib = Oscar._bibliography()
+    @testset for (L, k, id) in [
+      (small_groups_library(), 96, (96, 3)),
+      (small_groups_library(), 512, (512, 7)),
+      (transitive_groups_library(), 12, (12, 5)),
+      (primitive_groups_library(), 10, (10, 1)),
+      (perfect_groups_library(), 7200, (7200, 2)),
+      (groups_with_class_number_library(), 6, (6, 2)),
+    ]
+      for I in (information(L), information(L, k), information(L, id))
+        @test !isempty(references(I))
+        @test all(key -> haskey(bib, key), references(I))
+        @test startswith(sprint(show, MIME"text/plain"(), I), sprint(show, I))
+      end
+      attrs = Oscar._filter_attrs(L)
+      attrs === nothing || @test issubset(precomputed_filters(information(L, k)), keys(attrs))
+    end
+
+    overview(I) = sprint(show, MIME"text/plain"(), I)
+    I = information(transitive_groups_library(), 12)
+    @test precomputed_filters(I) == [order, transitivity, is_primitive]
+    @test occursin("301 groups", overview(I))
+    @test occursin("not available", overview(information(transitive_groups_library(), 64)))
+    @test occursin("which are not available", overview(information(small_groups_library(), 1024)))
+    @test_throws ArgumentError information(perfect_groups_library(), (60, 2))
+    @test_throws ArgumentError information(small_groups_library(), (8, 6))
+
+    # the book [HP89] omits some orders below 10^6 and is incomplete for others
+    P = perfect_groups_library()
+    @test references(information(P, 7200)) == ["PerfGrp", "HP89"]
+    @test references(information(P, 61440)) == ["PerfGrp", "Hul22"]
+    @test references(information(P, 962280)) == ["PerfGrp", "Hul22"]
+    @test references(information(P, 86016)) == ["PerfGrp", "HP89", "Hul22"]
+    @test references(information(P, 243000)) == ["PerfGrp", "HP89", "Hul22"]
+    @test references(information(P, 1008000)) == ["PerfGrp", "Hul22"]
+
+    # the publications for the single keys are those for the whole library
+    T = transitive_groups_library()
+    C = groups_with_class_number_library()
+    for (L, refs, ks) in [
+      (T, Oscar._transitive_groups_references, 1:48),
+      (C, Oscar._groups_with_class_number_references, 1:14),
+    ]
+      @test issubset(reduce(vcat, refs.(ks)), references(information(L)))
+    end
+
+    # the identifiers of the same group in the other libraries
+    @test occursin("small group (24, 12)", overview(information(C, identify(C, symmetric_group(4)))))
+
+    # with a SmallGrp that describes how the groups of an order are arranged
+    if Oscar._small_groups_record(512) !== nothing
+      I = information(small_groups_library(), 512)
+      @test precomputed_filters(I) == [is_abelian, is_nilpotent, is_supersolvable, is_solvable]
+      @test occursin("rank 2 and p-class 3", overview(I))
+      @test "EO99" in references(I)
+      @test occursin("in the range 2 - 10", overview(information(small_groups_library(), (512, 7))))
+    end
+  end
+
   # only the GAP package SOTGrps provides the groups of order 2662
   @testset "small groups from SOTGrps" begin
     L = small_groups_library()

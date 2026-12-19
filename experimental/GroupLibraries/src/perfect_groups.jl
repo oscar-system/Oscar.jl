@@ -60,3 +60,58 @@ end
 function has_identification(::PerfectGroupsLibrary, n::IntegerUnion)
   return has_perfect_group_identification(Int(n))
 end
+
+################################################################################
+#
+#  Information
+#
+################################################################################
+
+# the orders below 10^6 for which [HP89] lists no groups or not all of them,
+# see the manual of PerfGrp and section 3 of [Hul22]
+const _PERFECT_GROUPS_ORDERS_MISSING_IN_HP89 = [
+  61440, 122880, 172032, 245760, 344064, 491520, 688128, 962280, 983040
+]
+const _PERFECT_GROUPS_ORDERS_INCOMPLETE_IN_HP89 = [
+  86016, 368640, 737280, # only the number of groups is given
+  243000, 450000, 729000, 871200, 878460, # some groups were found later
+]
+
+# the publications that determined the perfect groups of order `n`
+function _perfect_groups_references(n::Int)
+  if n > 10^6 || n in _PERFECT_GROUPS_ORDERS_MISSING_IN_HP89
+    return ["PerfGrp", "Hul22"]
+  elseif n in _PERFECT_GROUPS_ORDERS_INCOMPLETE_IN_HP89
+    return ["PerfGrp", "HP89", "Hul22"]
+  end
+  return ["PerfGrp", "HP89"]
+end
+
+function information(::PerfectGroupsLibrary)
+  lines = ["PerfGrp $(_gap_package_version("perfgrp")): order less than 2 * 10^6"]
+  return LibraryInformation(
+    "Library of perfect groups"; lines, references=["PerfGrp", "HP89", "Hul22"]
+  )
+end
+
+function information(L::PerfectGroupsLibrary, n::IntegerUnion)
+  n = Int(n)
+  title = "Perfect groups of order $n"
+  has_groups(L, n) || return LibraryInformation(title; lines=["not available"])
+  lines = [
+    _count_line(number_of_perfect_groups(n), "group"),
+    "identify: " * _availability_line(has_identification(L, n)),
+  ]
+  return LibraryInformation(title; lines, references=_perfect_groups_references(n))
+end
+
+function information(L::PerfectGroupsLibrary, id::Tuple{IntegerUnion,IntegerUnion})
+  n, i = Int(id[1]), Int(id[2])
+  @req has_groups(L, n) "perfect groups of order $n are not available"
+  N = number_of_perfect_groups(n)
+  @req 1 <= i <= N "there are only $N perfect groups of order $n, not $i"
+  lines = ["group $i of the $N groups of order $n"]
+  return LibraryInformation(
+    "Perfect group ($n, $i)"; lines, references=_perfect_groups_references(n)
+  )
+end
