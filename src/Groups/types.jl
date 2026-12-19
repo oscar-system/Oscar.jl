@@ -995,7 +995,7 @@ end
 
 # The underlying GAP groups must belong to the same family.
 function _check_compatible(G1::GAPGroup, G2::GAPGroup; error::Bool = true)
-  GAPWrap.FamilyObj(G1.X) === GAPWrap.FamilyObj(G2.X) && return true
+  GAPWrap.FamilyObj(GapObj(G1)) === GAPWrap.FamilyObj(GapObj(G2)) && return true
   error && throw(ArgumentError("G1 and G2 are not compatible"))
   return false
 end

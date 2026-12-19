@@ -530,14 +530,17 @@ function _iso_oscar_gap_polynomial_ring_functions(RO::MPolyRing{T}, RG::GapObj, 
    indets = GAPWrap.IndeterminatesOfPolynomialRing(RG)
    ind = [GAPWrap.IndeterminateNumberOfUnivariateRationalFunction(x)
           for x in indets]::Vector{Int}
+   # a GAP ext rep monomial lists its indeterminates by ascending number
+   perm = sortperm(ind)
+   pos = Dict(ind[i] => i for i in 1:n)
 
    f = function(x::MPolyRingElem{T})
       extrep = []
       for (c, l) in zip(AbstractAlgebra.coefficients(x), AbstractAlgebra.exponent_vectors(x))
         v = []
-        for i in 1:n
+        for i in perm
           if l[i] != 0
-            append!(v, [i, l[i]])
+            append!(v, [ind[i], l[i]])
           end
         end
         push!(extrep, GapObj(v))
@@ -554,7 +557,9 @@ function _iso_oscar_gap_polynomial_ring_functions(RO::MPolyRing{T}, RG::GapObj, 
         v = fill(0, n)
         l = extrep[i]
         for j in 1:2:length(l)
-          v[l[j]] = l[j+1]
+          k = get(pos, l[j], 0)
+          k == 0 && error("$x involves an indeterminate not in $RG")
+          v[k] = l[j+1]
         end
         push_term!(M, preimage(coeffs_iso, extrep[i+1]), v)
       end

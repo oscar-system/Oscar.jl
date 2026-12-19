@@ -12,7 +12,8 @@ The identifier of a table is its name, a string as returned by
 [`character_table(name)`](@ref character_table(id::String, p::Int = 0)).
 As there, `name` can be any admissible name of the table;
 `haskey(L, name)` tells whether `name` is admissible.
-The `p`-modular Brauer table for `name` is `mod(L[name], p)`.
+`mod(L[name], p)` is the `p`-modular Brauer table for `name` if that is
+available, and `nothing` otherwise.
 
 The library has no primary key, thus
 `find(L, filters...; ordered_by = nothing, kwargs...)` takes any number of

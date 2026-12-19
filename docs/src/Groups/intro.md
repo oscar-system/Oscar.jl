@@ -13,6 +13,26 @@ General textbooks offering details on theory and algorithms include:
 - [HEO05](@cite)
 
 
+## GAP packages
+
+Most group theoretic computations in OSCAR are done by GAP
+and the following GAP packages:
+- `AtlasRep` [AtlasRep](@cite): access to the
+  [Atlas of Group Representations](@ref),
+- `CRISP` [CRISP](@cite): normal subgroups, socles and related subgroups
+  of finite solvable groups,
+- `CTblLib` [CTblLib](@cite): the library of
+  [character tables](@ref "Character tables"),
+- `ferret` [ferret](@cite): backtrack search in permutation groups,
+- `FGA` [FGA](@cite): computations in free groups and their subgroups,
+- `Forms` [Forms](@cite): [sesquilinear and quadratic forms](@ref "Invariant forms")
+  preserved by matrix groups,
+- `Polycyclic` [Polycyclic](@cite): infinite [polycyclic groups](@ref "Polycyclic groups"),
+- `recog` [recog](@cite): [group recognition](@ref "Group recognition"),
+- `Repsn` [Repsn](@cite): representations affording a given character,
+- the packages providing the [group libraries](@ref "Group libraries").
+
+
 ## Tutorials
 
 We encourage you to take a look at the tutorials on group theory in

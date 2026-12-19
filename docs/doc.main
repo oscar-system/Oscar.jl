@@ -221,6 +221,7 @@
         "CommutativeAlgebra/GroebnerBases/orderings.md",
         "CommutativeAlgebra/GroebnerBases/groebner_bases.md",
         "CommutativeAlgebra/GroebnerBases/groebner_bases_integers.md",
+        "CommutativeAlgebra/GroebnerBases/comprehensive_groebner_systems.md",
      ],
      "Miscellaneous" => [
          "CommutativeAlgebra/Miscellaneous/binomial_ideals.md",
@@ -355,6 +356,8 @@
       "DeveloperDocumentation/design_decisions.md",
       "DeveloperDocumentation/known_properties.md",
       "DeveloperDocumentation/gap_integration.md",
+      "DeveloperDocumentation/polymake_integration.md",
+      "DeveloperDocumentation/singular_integration.md",
     ],
     "Testing, Debugging, and Performance" => [
       "DeveloperDocumentation/extra_long.md",

@@ -39,7 +39,7 @@ so that we can add a proper OSCAR interface for it.
     successful, and the second being the requested result if the first
     return value is `true`.
     For example, GAP's `PreImagesRepresentative( mapp, elm )` returns `fail`
-    if `elm` is in the image of the mapping `mapp`.
+    if `elm` is not in the image of the mapping `mapp`.
     The corresponding OSCAR function `has_preimage_with_preimage(mapp, elm)`
     returns `(true, pre)` if `elm` is in the image of `mapp`, and then `pre`
     is one of the preimages; if `elm` has no preimages then `(false, obj)`
@@ -120,7 +120,7 @@ so that we can add a proper OSCAR interface for it.
   [3   6]
   ```
 
-- **There are no natural embeddings.**
+- **There are fewer natural embeddings.**
   GAP provides natural embeddings of many algebraic structures.
   For example, two finite fields of the same characteristic are embedded
   into each other whenever this makes sense, and the elements of the smaller
@@ -129,7 +129,10 @@ so that we can add a proper OSCAR interface for it.
   into each other, and in fact their elements are internally represented
   w.r.t. the smallest possible cyclotomic field.
 
-  In OSCAR, this is not the case.
+  In OSCAR, this is not the case for finite fields.
+  Elements of different cyclotomic fields can be combined, though:
+  the sum of elements of `cyclotomic_field(3)` and `cyclotomic_field(5)`
+  lies in `cyclotomic_field(15)`.
   Each element of an algebraic structure has a parent,
   and operations involving several elements (such as arithmetic operations)
   are usually restricted to the situation that their parents coincide.
@@ -162,7 +165,8 @@ so that we can add a proper OSCAR interface for it.
   Functions that return a subgroup, such as `sub`, `center`,
   `derived_subgroup`, `sylow_subgroup`, `stabilizer`, and `kernel`,
   return a tuple consisting of the subgroup and its embedding into the
-  given group, and `quo` returns the quotient group together with the
+  given group (`intersect(G, H)` returns embeddings into both groups),
+  and `quo` returns the quotient group together with the
   natural projection,
   see [Many constructors return more than one object](@ref).
 
@@ -242,7 +246,7 @@ does not make sense in Julia.
 | `IsSubset(a, b)` | `issubset(b, a)` |
 | `IsEmpty(l)` | `isempty(l)` |
 | `Cartesian(a, b)` | `Iterators.product(a, b)` |
-| `Combinations(l, k)` | `combinations(l, k)` |
+| `Combinations(l, k)` | `combinations(l, k)` (for distinct entries of `l`) |
 | `Partitions(n)` | `partitions(n)` |
 | `ShallowCopy(x)`, `StructuralCopy(x)` | `copy(x)`, `deepcopy(x)` |
 | `rec(a := 1)`, `r.a` | `Dict(:a => 1)`, `r[:a]` |
@@ -256,9 +260,9 @@ does not make sense in Julia.
 | GAP | OSCAR |
 |:----|:------|
 | `Factorial(n)` | `factorial(ZZ(n))` |
-| `Binomial(n, k)` | `binomial(n, k)` |
+| `Binomial(n, k)` | `binomial(ZZ(n), ZZ(k))` |
 | `Gcd(a, b)`, `Lcm(a, b)`, `Gcdex(a, b)` | `gcd(a, b)`, `lcm(a, b)`, `gcdx(a, b)` |
-| `QuoInt(a, b)`, `RemInt(a, b)`, `a mod b` | `div(a, b)`, `rem(a, b)`, `mod(a, b)` |
+| `QuoInt(a, b)`, `RemInt(a, b)`, `a mod b` | `div(a, b)`, `rem(a, b)`, `mod(a, b)` (for `b > 0`) |
 | `PowerMod(a, e, m)` | `powermod(a, e, m)` |
 | `IsPrimeInt(n)`, `NextPrimeInt(n)` | `is_prime(n)`, `next_prime(n)` |
 | `Factors(n)` | `factor(n)` |
@@ -267,7 +271,7 @@ does not make sense in Julia.
 | `Jacobi(a, n)` | `jacobi_symbol(a, n)` |
 | `ChineseRem([m1, m2], [r1, r2])` | `crt([r1, r2], [m1, m2])` |
 | `RootInt(n, k)` | `iroot(n, k)` |
-| `Fibonacci(n)`, `Bell(n)` | `fibonacci(n)`, `bell(n)` |
+| `Fibonacci(n)`, `Bell(n)` | `fibonacci(ZZ(n))`, `bell(ZZ(n))` |
 
 ### Groups
 
@@ -295,7 +299,7 @@ does not make sense in Julia.
 | `SylowSubgroup(G, p)` | `sylow_subgroup(G, p)` |
 | `Intersection(G, H)` | `intersect(G, H)` |
 | `Index(G, H)` | `index(G, H)` |
-| `IsSubgroup(G, H)`, `IsNormal(G, H)` | `is_subgroup(H, G)`, `is_normal_subgroup(H, G)` |
+| `IsSubgroup(G, H)`, `IsNormal(G, H)` | `is_subset(H, G)`, `is_normal_subgroup(H, G)` |
 | `NormalSubgroups(G)`, `MaximalSubgroups(G)` | `normal_subgroups(G)`, `maximal_subgroups(G)` |
 | `ConjugacyClassesSubgroups(G)` | `subgroup_classes(G)` |
 | `IsAbelian(G)`, `IsSolvable(G)`, `IsNilpotent(G)`, `IsSimple(G)`, `IsPerfect(G)` | `is_abelian(G)`, `is_solvable(G)`, `is_nilpotent(G)`, `is_simple(G)`, `is_perfect(G)` |
@@ -344,12 +348,12 @@ does not make sense in Julia.
 | `Value(f, x)` | `evaluate(f, x)` or `f(x)` |
 | `Degree(f)`, `Derivative(f)` | `degree(f)`, `derivative(f)` |
 | `Factors(f)`, `IsIrreducible(f)` | `factor(f)`, `is_irreducible(f)` |
-| `RootsOfUPol(f)` | `roots(f)` |
+| `RootsOfUPol(f)` | `roots(f)` (each root once), `roots_with_multiplicities(f)` |
 | `CoefficientsOfUnivariatePolynomial(f)` | `coefficients(f)` |
 | `Gcd(f, g)`, `Resultant(f, g)`, `Discriminant(f)` | `gcd(f, g)`, `resultant(f, g)`, `discriminant(f)` |
 | `AlgebraicExtension(Rationals, f)` | `number_field(f)` |
 | `Ideal(R, [f, g])` | `ideal(R, [f, g])` |
-| `GroebnerBasis(I, ord)` | `groebner_basis(I)` |
+| `GroebnerBasis(I, ord)` | `groebner_basis(I; ordering = ord)` |
 
 ### Matrices
 

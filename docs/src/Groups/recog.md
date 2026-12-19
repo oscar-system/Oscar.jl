@@ -14,6 +14,8 @@ is an element of the given group,
 and if yes to write the element as a word in terms of suitable generators
 of the given group.
 
+OSCAR computes recognition trees via the GAP package `recog` [recog](@cite).
+
 ```@docs
 recognize
 is_ready

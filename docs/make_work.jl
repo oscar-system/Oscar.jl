@@ -94,7 +94,9 @@ function doit(
   warnonly=false,
   local_build::Bool=false,
   doctest::Union{Bool,Symbol}=true,
+  formats::Vector{Symbol} = [:html],
 )
+  issubset(formats, (:html, :pdf)) || error("unknown format in $formats")
   oscardir = Base.pkgdir(Oscar)
 
   # include the list of pages, performing substitutions
@@ -138,6 +140,17 @@ function doit(
     # clear the destination directory first
     rm(dstbase; recursive=true, force=true)
 
+    # The pages of a package with `docmeta()` rely on its `@meta` defaults, but
+    # here they get `Oscar.docmeta()`. Prepend the package's defaults as an
+    # `@meta` block; a page's own `@meta` block still overrides them. Documenter
+    # evaluates the values in `Main`, where the `repr` of the package's module
+    # or of an `Expr` evaluates back to it.
+    meta_header = nothing
+    if isdefined(pkg, :docmeta)
+      meta = pkg.docmeta()
+      meta_header = "```@meta\n" * join(("$k = $(repr(meta[k]))\n" for k in sort!(collect(keys(meta)))))
+    end
+
     for (root, dirs, files) in walkdir(srcbase)
       for dir in dirs
         d = normpath(dstbase, relpath(root, srcbase), dir)
@@ -152,7 +165,10 @@ function doit(
         end
         src = normpath(root, file)
         dst = normpath(dstbase, relpath(root, srcbase), file)
-        if endswith(file, ".md")
+        if endswith(file, ".md") && meta_header !== nothing
+          # `EditURL` keeps "Edit on GitHub" pointing at the original file
+          write(dst, meta_header, "EditURL = ", repr(src), "\n```\n\n", read(src, String))
+        elseif endswith(file, ".md")
           symlink(src, dst)
         else
           cp(src, dst; force=true)
@@ -187,15 +203,23 @@ function doit(
       Documenter.doctest(Oscar; fix = doctest === :fix, doctestfilters=Oscar.doctestfilters(), meta=Oscar.docmeta())
     end
 
-    makedocs(;
-      format=Documenter.HTML(;
+    format = Any[]
+    if :html in formats
+      push!(format, Documenter.HTML(;
         prettyurls=!local_build,
         collapselevel=1,
         size_threshold=409600,
         size_threshold_warn=204800,
         size_threshold_ignore=["manualindex.md"],
         canonical="https://docs.oscar-system.org/stable/",
-      ),
+      ))
+    end
+    if :pdf in formats
+      push!(format, Documenter.LaTeX())
+    end
+
+    makedocs(;
+      format,
       sitename="Oscar.jl",
       modules=[Oscar, Oscar.Hecke, Oscar.Nemo, Oscar.AbstractAlgebra, Oscar.Singular],
       clean=true,
@@ -221,6 +245,8 @@ function doit(
     dstbase = normpath(oscardir, "docs", "src", string(nameof(pkg)))
     rm(dstbase; recursive=true, force=true)
   end
+
+  :html in formats || return
   
   # postprocessing, for the search index
   docspath = normpath(joinpath(oscardir, "docs"))

@@ -509,8 +509,11 @@ end
 
 function maps_with_given_codomain(phi::CoveringMorphism, V::AbsAffineScheme)
   result = Vector{AbsAffineSchemeMor}()
-  for U in keys(morphisms(phi))
-    floc = morphisms(phi)[U]
+  mors = morphisms(phi)
+  # iterate in patch order; the order of the `IdDict` changes between sessions
+  for U in all_patches(domain(phi))
+    haskey(mors, U) || continue
+    floc = mors[U]
     codomain(floc) === V || continue
     push!(result, floc)
   end

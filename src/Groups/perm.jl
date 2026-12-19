@@ -1258,7 +1258,9 @@ function print_perm_with_limited_width(io::IO, perm::PermGroupElem, width::Int)
     # We would like to abbreviate the cycle printed in str by ending it with
     # ",...)" so a comma followed by 5 characters. We thus only keep width-4
     # characters, and then search for a comma.
-    pos = findprev(',', str, width - 4)
+    # This only makes sense if width >= 7 which is enough to print (1,...),
+    # otherwise we drop this cycle entirely.
+    pos = (width >= 7) ? findprev(',', str, width - 4) : nothing
 
     # If there is no comma within the first width character, e.g. if the
     # cycle has large entries such as "(12345,12346,..." and we cut off before

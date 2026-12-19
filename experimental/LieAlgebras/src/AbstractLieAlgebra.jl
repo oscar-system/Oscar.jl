@@ -258,15 +258,18 @@ function lie_algebra(
 end
 
 function lie_algebra(
-  elems::Vector{AbstractLieAlgebraElem{C}}; is_basis::Bool=false, check::Bool=true
+  L::AbstractLieAlgebra{C},
+  elems::Vector{AbstractLieAlgebraElem{C}};
+  is_basis::Bool=false,
+  check::Bool=true,
 ) where {C<:FieldElem}
-  @req !isempty(elems) "List of elements must not be empty, or provide the Lie algebra as first argument"
-  return lie_algebra(parent(elems[1]), elems; is_basis, check)
+  return lie_algebra(AbstractLieAlgebra, L, elems; is_basis, check)
 end
 
 function lie_algebra(
-  L::AbstractLieAlgebra{C},
-  elems::Vector{AbstractLieAlgebraElem{C}};
+  ::Type{<:AbstractLieAlgebra},
+  L::LieAlgebra{C},
+  elems::Vector{<:LieAlgebraElem{C}};
   is_basis::Bool=false,
   check::Bool=true,
 ) where {C<:FieldElem}
@@ -301,7 +304,7 @@ end
 @doc raw"""
     lie_algebra(R::Field, rs::RootSystem) -> AbstractLieAlgebra{elem_type(R)}
 
-Construct a simple Lie algebra over the field `R` with the root system `rs`.
+Construct a semisimple Lie algebra over the field `R` with the root system `rs`.
 The internally used basis of this Lie algebra is the Chevalley basis.
 
 The experienced user may supply a boolean vector of length `n_positive_roots(rs) - n_simple_roots(rs)`
