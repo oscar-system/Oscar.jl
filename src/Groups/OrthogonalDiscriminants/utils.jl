@@ -7,10 +7,10 @@ of the orthogonal groups $\Omega^+(d, q)$ and $\Omega^-(d, q)$.
 
 # Examples
 ```jldoctest
-julia> Oscar.OrthogonalDiscriminants.order_omega_mod_N(4, 2, 60)
+julia> Oscar.order_omega_mod_N(4, 2, 60)
 (false, true)
 
-julia> Oscar.OrthogonalDiscriminants.order_omega_mod_N(4, 5, 60)
+julia> Oscar.order_omega_mod_N(4, 5, 60)
 (true, true)
 ```
 """
@@ -64,10 +64,10 @@ Otherwise the coefficients of the result have a squarefree g.c.d.
 ```jldoctest
 julia> F, z = cyclotomic_field(4);
 
-julia> Oscar.OrthogonalDiscriminants.reduce_mod_squares(4*z^0)
+julia> Oscar.reduce_mod_squares(4*z^0)
 1
 
-julia> Oscar.OrthogonalDiscriminants.reduce_mod_squares(-8*z^0)
+julia> Oscar.reduce_mod_squares(-8*z^0)
 -2
 ```
 """
@@ -111,7 +111,7 @@ where $G$ is the group of `tbl` and $P$ is a Sylow `p`-subgroup of $G$.
 ```jldoctest
 julia> tbl = character_table("A5");
 
-julia> l = Oscar.OrthogonalDiscriminants.possible_permutation_characters_from_sylow_subgroup(tbl, 2);
+julia> l = Oscar.possible_permutation_characters_from_sylow_subgroup(tbl, 2);
 
 julia> length(l)
 1
@@ -338,7 +338,7 @@ We assume that `tbl` is almost simple.
 
 # Examples
 ```jldoctest
-julia> Oscar.OrthogonalDiscriminants.orbits_group_automorphisms(
+julia> Oscar.orbits_group_automorphisms(
          character_table("L2(8)"))
 5-element Vector{Vector{Int64}}:
  [1]
@@ -532,7 +532,7 @@ end
 
 
 @doc raw"""
-    show_with_ODs(tbl::Oscar.GAPGroupCharacterTable)
+    show_with_orthogonal_discriminants(tbl::Oscar.GAPGroupCharacterTable)
 
 Show `tbl` with 2nd indicators, known ODs, and degrees of character fields.
 (See [`Base.show(io::IO, ::MIME"text/plain", tbl::Oscar.GAPGroupCharacterTable)`](@ref)
@@ -542,7 +542,7 @@ for ways to modify what is shown.)
 ```jldoctest
 julia> t = character_table("A5");
 
-julia> Oscar.OrthogonalDiscriminants.show_with_ODs(t)
+julia> Oscar.show_with_orthogonal_discriminants(t)
 A5
 
           2  2  2  .  .  .
@@ -564,7 +564,7 @@ A = z_5^3 + z_5^2 + 1
 A* = -z_5^3 - z_5^2
 ```
 """
-function show_with_ODs(tbl::Oscar.GAPGroupCharacterTable, io::IO = stdout)
+function show_with_orthogonal_discriminants(tbl::Oscar.GAPGroupCharacterTable, io::IO = stdout)
    iob = IOBuffer()
    show(IOContext(iob, :indicator => true,
                        :OD => true,
@@ -576,8 +576,8 @@ end
 
 
 @doc raw"""
-    show_OD_info(tbl::Oscar.GAPGroupCharacterTable)
-    show_OD_info(name::String)
+    show_orthogonal_discriminant_info(tbl::Oscar.GAPGroupCharacterTable)
+    show_orthogonal_discriminant_info(name::String)
 
 Show an overview of known information about the ordinary and modular
 orthogonal discriminants for `tbl` or for the character table with
@@ -585,7 +585,7 @@ identifier `name`.
 
 # Examples
 ```jldoctest
-julia> show_OD_info("A5")
+julia> show_orthogonal_discriminant_info("A5")
 A5:  2^2*3*5
 ------------
 
@@ -595,7 +595,7 @@ i|chi|K|disc| 2| 3|       5
  |   | |    |O-|O-|        
 ```
 """
-function show_OD_info(tbl::Oscar.GAPGroupCharacterTable, io::IO = stdout)
+function show_orthogonal_discriminant_info(tbl::Oscar.GAPGroupCharacterTable, io::IO = stdout)
   id = identifier(tbl)
   haskey(OD_simple_names, id) || return
   simp = OD_simple_names[id]
@@ -705,7 +705,7 @@ function show_OD_info(tbl::Oscar.GAPGroupCharacterTable, io::IO = stdout)
   println(io, "")
 end
 
-show_OD_info(name::String, io::IO = stdout) = show_OD_info(character_table(name), io)
+show_orthogonal_discriminant_info(name::String, io::IO = stdout) = show_orthogonal_discriminant_info(character_table(name), io)
 
 function _string_factored(pairs::Vector{Pair{ZZRingElem, Int}})
   l = map(pair -> pair[2] == 1 ? "$(pair[1])" : "$(pair[1])^$(pair[2])", pairs)

@@ -1,8 +1,11 @@
+import JSON
 
 # functions for accessing the precomputed data
 
 # the precomputed data for Atlas groups
-const OD_data = JSON.parsefile(joinpath(@__DIR__, "..", "data", "odresults.json"))
+const _OD_data_path = joinpath(oscardir, "data", "OrthogonalDiscriminants", "odresults.json")
+include_dependency(_OD_data_path)
+const OD_data = JSON.parsefile(_OD_data_path)
 
 const OD_simple_names = Dict{String, String}()
 
@@ -52,7 +55,7 @@ Return a string that describes the orthogonal discriminant of `chi`:
 - one of `"O+"`, `"O-"` in positive characteristic,
 - something that can be evaluated with [`atlas_irrationality`](@ref)
   in characteristic `0`, and
-- `""` if `chi is not irreducible, not orthogonal, or has odd degree.
+- `""` if `chi` is not irreducible, not orthogonal, or has odd degree.
 
 # Examples
 ```jldoctest
@@ -235,15 +238,8 @@ function character_of_entry(d::Dict)
 end
 
 
-# Return `true` if `str` occurs as an entry in `d[:comment]`
-function comment_matches(d::Dict, str::String)
-  @req haskey(d, :comment) "the dictionary has no :comment"
-  return str in d[:comment]
-end
-
-
 # Compare two character fields, by comparing their embeddings.
-function is_equal_field(emb1, emb2)
+function _is_equal_field(emb1, emb2)
   dom1 = domain(emb1)
   dom2 = domain(emb2)
   p = characteristic(dom1)
@@ -256,45 +252,19 @@ end
 
 ##############################################################################
 
-const _OD_filter_attrs = Dict{Any,Tuple{Type, Any, Any}}()
-
-function __init_OD()
-  empty!(_OD_filter_attrs)
-
-  props = [
-    is_simple,
-    is_sporadic_simple,
-  ]
-
-  for k in props
-    _OD_filter_attrs[k] = (Bool, k, true)
-    _OD_filter_attrs[!k] = (Bool, k, false)
-  end
-
-  _OD_filter_attrs[characteristic] =
-    (Union{Oscar._IntOrIntVec, Function},
-    characteristic, nothing)
-  _OD_filter_attrs[character_field] =
-    (Union{Map, Vector{Map}, Function},
-    character_field, nothing)
-  _OD_filter_attrs[degree] =
-    (Union{Oscar._IntOrIntVec, Function},
-    degree, nothing)
-  _OD_filter_attrs[identifier] =
-    (Union{String, Vector{String}, Function},
-    identifier, nothing)
-  _OD_filter_attrs[dim] =
-    (Union{Oscar._IntOrIntVec, Function},
-    dim, nothing)
-  _OD_filter_attrs[orthogonal_discriminant] =
-    (Union{String, Vector{String}, Function},
-    orthogonal_discriminant, nothing)
-  _OD_filter_attrs[comment_matches] =
-    (Union{String, Vector{String}, Function},
-    comment_matches, nothing)
-end
-
-__init_OD()
+const _OD_filter_attrs = Dict{Any,Tuple{Type, Any, Any}}(
+  is_simple => (Bool, is_simple, true),
+  !is_simple => (Bool, is_simple, false),
+  is_sporadic_simple => (Bool, is_sporadic_simple, true),
+  !is_sporadic_simple => (Bool, is_sporadic_simple, false),
+  characteristic => (Union{_IntOrIntVec, Function}, characteristic, nothing),
+  character_field => (Union{Map, Vector{Map}, Function}, character_field, nothing),
+  degree => (Union{_IntOrIntVec, Function}, degree, nothing),
+  identifier => (Union{String, Vector{String}, Function}, identifier, nothing),
+  dim => (Union{_IntOrIntVec, Function}, dim, nothing),
+  orthogonal_discriminant =>
+    (Union{String, Vector{String}, Function}, orthogonal_discriminant, nothing),
+)
 
 
 function _od_info(groupname, p, v)
@@ -310,12 +280,12 @@ end
 
 
 @doc raw"""
-    all_od_infos(L...)
+    all_orthogonal_discriminant_infos(L...; comment_matches = nothing)
 
 Return the array of all those entries of the known OD data (see `OD_data`)
-that satisfy the conditions in `L`.
+that satisfy the conditions in `L` and, if given, `comment_matches`.
 
-The following conditions are supported.
+The following conditions are supported in `L`.
 
 - `is_simple` with value `true` or `false`,
   meaning entries only for simple or non-simple groups, respectively,
@@ -347,11 +317,12 @@ The following conditions are supported.
 
 - `orthogonal_discriminant`, with value a string (`"O+"`, `"O-"`, or a string
   that encodes an algebraic integer),
-  meaning entries only with this orthogonal discriminant,
+  meaning entries only with this orthogonal discriminant.
 
-- `comment_matches`, with value a string (one of `"ev"`, `"specht"`, ...),
-  or a vector of such strings,
-  meaning entries whose comment contains these values.
+The value of `comment_matches` is a string or a vector of strings,
+meaning entries whose comment contains this string
+or at least one of these strings, respectively;
+examples are `"ev"`, `"specht"`, `"syl(13)"`.
 
 For all conditions except the boolean valued ones, also a function can be
 given as value, meaning that all those entries satisfy this condition
@@ -363,17 +334,21 @@ matches all entries for which the character field is the field of rationals.
 
 # Examples
 ```jldoctest
-julia> length(all_od_infos(identifier => "A6"))
+julia> length(all_orthogonal_discriminant_infos(identifier => "A6"))
 8
 
-julia> length(all_od_infos(identifier => "A6", characteristic => 0))
+julia> length(all_orthogonal_discriminant_infos(identifier => "A6", characteristic => 0))
 3
 
-julia> length(all_od_infos(identifier => "A6", characteristic => 2:5))
+julia> length(all_orthogonal_discriminant_infos(identifier => "A6", characteristic => 2:5))
 5
+
+julia> length(all_orthogonal_discriminant_infos(identifier => "A5"; comment_matches = "ev"))
+2
 ```
 """
-function all_od_infos(L...)
+function all_orthogonal_discriminant_infos(L...;
+    comment_matches::Union{Nothing, String, Vector{String}, Function} = nothing)
   iso = nothing
 
   # scan the given conditions
@@ -432,7 +407,7 @@ function all_od_infos(L...)
       names = [(x, x) for x in spor_names]
     elseif simp !== nothing
       if simp
-        names = filter(x -> !(x[1] in spor_simp), names)
+        names = filter(x -> !(x[1] in spor_names), names)
       end
     else
       names = Tuple{String, String}[]
@@ -524,23 +499,22 @@ function all_od_infos(L...)
         good_degree || continue
 
         good_od = true
-        if haskey(conditions, Oscar.OrthogonalDiscriminants.orthogonal_discriminant)
+        if haskey(conditions, orthogonal_discriminant)
           od = entry[4]
-          orthogonal_discriminant = conditions[Oscar.OrthogonalDiscriminants.orthogonal_discriminant]
-          if orthogonal_discriminant isa Function
-            (!orthogonal_discriminant(od)) && (good_od = false)
-          elseif orthogonal_discriminant isa String
-            (orthogonal_discriminant != od) && (good_od = false)
-          elseif !(od in orthogonal_discriminant)
+          od_condition = conditions[orthogonal_discriminant]
+          if od_condition isa Function
+            (!od_condition(od)) && (good_od = false)
+          elseif od_condition isa String
+            (od_condition != od) && (good_od = false)
+          elseif !(od in od_condition)
             good_od = false
           end
         end
         good_od || continue
 
         good_comment = true
-        if haskey(conditions, Oscar.OrthogonalDiscriminants.comment_matches)
+        if comment_matches !== nothing
           comment = entry[end]
-          comment_matches = conditions[Oscar.OrthogonalDiscriminants.comment_matches]
           if comment_matches isa Function
             (!comment_matches(comment)) && (good_comment = false)
           elseif comment_matches isa String
@@ -560,8 +534,8 @@ function all_od_infos(L...)
           if f isa Function
             (!f(emb)) && (good_field = false)
           elseif f isa Map
-            (!is_equal_field(f, emb)) && (good_field = false)
-          elseif all(x -> ! is_equal_field(x, emb), f)
+            (!_is_equal_field(f, emb)) && (good_field = false)
+          elseif all(x -> ! _is_equal_field(x, emb), f)
             good_field = false
           end
         end
