@@ -427,7 +427,7 @@ function is_bielliptic(cache::PlurigenusCache, q::Int, K2::Int, P::Vector{Int})
     # multiplicity divisible by m), which holds iff every peeling step leaves remainder >= 0.
     while !is_one(I_curr)
         J_red = saturation(radical(I_curr))
-        J_m = saturation(J_red^m+I)
+        J_m = saturation(J_red^m+cache.IX)
 
         # Every geometric component must appear with multiplicity >= m
         !is_subset(I_curr, J_m) && return false
