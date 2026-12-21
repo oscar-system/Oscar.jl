@@ -39,7 +39,7 @@ exceptional cases. In particular, if  $X$ has non-negative Kodaira dimension, th
 What we describe here goes back to joint work of Wolfram Decker and Frank-Olaf Schreyer. See [DES93](@cite),  [DS00](@cite).
 
 ```@docs
-adjunction_process(X::AbsProjectiveVariety; steps::Int=0)
+adjunction_process(X::AbsProjectiveVariety, steps::Int=0)
 ```
 
 ## Contact

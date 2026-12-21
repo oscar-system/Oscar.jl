@@ -206,7 +206,7 @@ end
 canonical_bundle(X::AbsProjectiveVariety) = canonical_module(X)
 
 @doc raw"""
-    adjunction_process(X::AbsProjectiveVariety; steps::Int=0)
+    adjunction_process(X::AbsProjectiveVariety, steps::Int=0)
 
 Given a smooth surface `X` in characteristic zero and a non-negative integer `steps`, return data which describes the adjunction process for `X`:
 If `steps == 0`, carry out the complete process. Otherwise, carry out the indicated number of steps only.
@@ -290,7 +290,7 @@ julia> L[1]
 !!! note
     Inspecting the  returned numerical data in the first example above, we see that the Bordiga surface is the blow-up of the projective plane in 10 points, embedded into projective 4-space by the linear system $H = 4L -\sum_{i=1}^{10} E_i$. Here, $L$ is the preimage of a line and the $E_i$ are the exceptional divisors. In the second example, we see from the output that the terminal object of the adjunction process is a Del Pezzo surface in projective 3-space, that is, the blow-up of the projective plane in 6 points. In sum, we see that `X` is the blow-up of the projective plane in 15 points, embedded into projective 4-space by the linear system $H = 9L - \sum_{i=1}^{6} 3E_i - \sum_{i=7}^{9} 2E_i - \sum_{i=10}^{15} E_i$. 
 """
-function adjunction_process(X::AbsProjectiveVariety; steps::Int = 0)
+function adjunction_process(X::AbsProjectiveVariety, steps::Int = 0)
    @assert steps >= 0
    Pn = ambient_coordinate_ring(X)
    I = defining_ideal(X)
