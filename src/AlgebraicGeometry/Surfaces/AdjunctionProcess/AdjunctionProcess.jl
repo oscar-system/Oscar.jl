@@ -46,7 +46,7 @@ function _arithmetic_genus(I::MPolyIdeal)
 end
 
 @doc raw"""
-    sectional_genus(X::AbsProjectiveVariety)
+    sectional_genus(X::AbsProjectiveVariety; max_tries::Int = 100)
 
 Given a subvariety `X` of some $\mathbb P^n$, return the arithmetic genus of the intersection of `X` with a general linear subspace of $\mathbb P^n$ of dimension $c+1$.
 
@@ -70,14 +70,39 @@ julia> sectional_genus(X)
 3
 ```
 """
-function sectional_genus(X::AbsProjectiveVariety)
-  Pn = ambient_coordinate_ring(X)
-  A_quo, _ = quo(Pn, defining_ideal(X))
-  P = hilbert_polynomial(A_quo)
-  d = 2 * coeff(P, 2)
-  c1 = coeff(P, 1)
-  return ZZ(d // 2 + 1 - c1)
+function sectional_genus(X::AbsProjectiveVariety; max_tries::Int = 100)
+   I = defining_ideal(X)
+   S = base_ring(I)
+   d_aff = dim(I) # Affine dimension (projective dim + 1)
+
+   if d_aff < 2
+      error("Variety must have projective dimension at least 1.")
+   elseif d_aff == 2
+      # X is already a curve; no random slicing needed
+      return _arithmetic_genus(I)
+   elseif d_aff == 3
+      # Fast path for surfaces using the Hilbert polynomial:
+      # P(t) = (deg/2)*t^2 + (deg/2 + 1 - g_s)*t + chi(O_X)
+      A_quo, _ = quo(S, I)
+      P = hilbert_polynomial(A_quo)
+      c2 = coeff(P, 2)
+      c1 = coeff(P, 1)
+      return ZZ(c2 + 1 - c1)
+   end
+
+   # General case (projective dim >= 3): slice down to a curve
+   nl = d_aff - 2
+   for _ in 1:max_tries
+      rd = _random_vector(S, nl, 1)
+      J = ideal(S, rd) + I
+      if dim(J) == 2
+         return _arithmetic_genus(J)
+      end
+   end
+
+   error("Could not find a transverse linear section after $max_tries attempts. Consider passing a larger `max_tries` or extending the base field.")
 end
+
 
 @doc raw"""
     is_linearly_normal(X::AbsProjectiveVariety)
