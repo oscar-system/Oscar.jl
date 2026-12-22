@@ -10,6 +10,7 @@
 ########################################################
 function canonical_module_projection(X::AbsProjectiveVariety)
     I = defining_ideal(X)
+    @req dim(I) == 3 "The given variety is not a surface."
     S = base_ring(I)
     n = ngens(S) - 1
     if !(n >= 4)
@@ -30,15 +31,20 @@ function canonical_module_projection(X::AbsProjectiveVariety)
         if attempt == 1
             T = identity_matrix(K, n + 1)
         else
-            T = identity_matrix(K, n + 1)
-            for i in 1:(n + 1), j in 1:(n + 1)
-                if i != j
-                    T[i, j] = K(rand(-5:5))
+            found_invertible = false
+            for _ in 1:20
+                T = identity_matrix(K, n + 1)
+                for i in 1:(n + 1), j in 1:(n + 1)
+                    if i != j
+                        T[i, j] = K isa FinField ? rand(K) : K(rand(-5:5))
+                    end
+                end
+                if !iszero(det(T))
+                    found_invertible = true
+                    break
                 end
             end
-            while iszero(det(T))
-                T += one(K)
-            end
+            !found_invertible && continue
         end
 
         phi = hom(S, S, [sum(T[i, j] * vars_S[j] for j in 1:(n + 1)) for i in 1:(n + 1)])
@@ -70,11 +76,16 @@ function canonical_module_projection(X::AbsProjectiveVariety)
     to_P3 = hom(S, P3, vcat(y, [zero(P3) for _ in 5:(n + 1)]))
     f = to_P3(f_in_S)
     d = total_degree(f)
+    if d == 0
+        return canonical_module(X)
+    end
     A, _ = quo(P3, ideal(P3, [f]))
 
-    # 3. Build standard monomial basis of the zero-dimensional fiber (no fixed degree cutoff)
-    gb_fib = groebner_basis(I_fib)
-    lm_fib = ideal(S_fib, [leading_monomial(g) for g in gb_fib])
+    # 3. Build standard monomial basis of the zero-dimensional fiber using deglex
+    # (so leading monomials match `(z_deg, z_exps)` comparison in `coeffs_over_A`)
+    ord_fib = deglex(S_fib)
+    gb_fib = groebner_basis(I_fib; ordering = ord_fib)
+    lm_fib = ideal(S_fib, [leading_monomial(g; ordering = ord_fib) for g in gb_fib])
 
     std_mons = elem_type(S)[one(S)]
     deg_cur = 1
@@ -94,42 +105,55 @@ function canonical_module_projection(X::AbsProjectiveVariety)
     std_mon_idx = Dict(m => idx for (idx, m) in enumerate(std_mons))
     gen_degs_R = [degree(Int, m) for m in std_mons]
 
-    # 4. Lift each generator of gb_fib to an element rel_poly ∈ I_proj via `coordinates`
+    # 4. Lift each generator of gb_fib to a MONIC-in-z element rel_poly ∈ I_proj via `coordinates`
     J_sum = I_proj + ideal(S, vars_S[1:4])
     num_I = ngens(I_proj)
     fib_lifts = Tuple{elem_type(S), elem_type(S)}[]
 
     for g_f in gb_fib
-        g_in_S = evaluate(g_f, vars_S[5:(n + 1)])
-        lm_z = evaluate(leading_monomial(g_f), vars_S[5:(n + 1)])
+        lc_f = leading_coefficient(g_f; ordering = ord_fib)
+        g_monic = inv(lc_f) * g_f
+        g_in_S = evaluate(g_monic, vars_S[5:(n + 1)])
+        lm_z = evaluate(leading_monomial(g_monic; ordering = ord_fib), vars_S[5:(n + 1)])
         coords = coordinates(g_in_S, J_sum)
         rel_poly = sum(coords[idx] * gen(I_proj, idx) for idx in 1:num_I)
         push!(fib_lifts, (lm_z, rel_poly))
     end
 
-    # Express h ∈ S in the A-span of std_mons via exact fiber Gröbner reduction
+    # Express h ∈ S in the A-span of std_mons via exact normal-form reduction
     function coeffs_over_A(h)
         cur = h
-        while true
-            reduced_step = false
+        while !iszero(cur)
+            best_term = nothing
+            best_key = nothing
+
             for (c, mon) in zip(coefficients(cur), monomials(cur))
                 exps = exponent_vector(mon, 1)
                 z_part = prod(vars_S[i]^exps[i] for i in 5:(n + 1))
                 if !haskey(std_mon_idx, z_part)
-                    y_part = prod(vars_S[i]^exps[i] for i in 1:4)
-                    for (lm_z, rel_poly) in fib_lifts
-                        ok, quot_z = divides(z_part, lm_z)
-                        if ok
-                            cur -= c * y_part * quot_z * rel_poly
-                            reduced_step = true
-                            break
-                        end
+                    z_exps = exps[5:(n + 1)]
+                    key = (sum(z_exps), z_exps)
+                    if best_key === nothing || key > best_key
+                        best_key = key
+                        best_term = (c, exps, z_part)
                     end
-                    !reduced_step && return nothing
+                end
+            end
+
+            best_term === nothing && break
+
+            c, exps, z_part = best_term
+            y_part = prod(vars_S[i]^exps[i] for i in 1:4)
+            reduced_step = false
+            for (lm_z, rel_poly) in fib_lifts
+                ok, quot_z = divides(z_part, lm_z)
+                if ok
+                    cur -= c * y_part * quot_z * rel_poly
+                    reduced_step = true
                     break
                 end
             end
-            !reduced_step && break
+            !reduced_step && return nothing
         end
 
         row = zeros(A, r)
@@ -213,6 +237,10 @@ function canonical_module_projection(X::AbsProjectiveVariety)
     s = rank(G0_A)
     omega_degs = [degree(Int, g) for g in gens(G0_A)]
 
+    if s == 0
+        return graded_free_module(S, Int[])
+    end
+
     # Pre-extract matrix(phi_j) for each generator j of G0_A
     phi_mats = [matrix(to_hom_A(min_to_omega(d0_A(gens(G0_A)[j])))) for j in 1:s]
 
@@ -255,6 +283,9 @@ function canonical_module_projection(X::AbsProjectiveVariety)
 
     # 9. Transform back to original coordinates of S = base_ring(I) and minimize over S
     F0_S = graded_free_module(S, omega_degs)
+    if isempty(S_rel_rows)
+        return prune(F0_S)
+    end
     F1_S = graded_free_module(S, S_rel_degs)
     M_Sproj = matrix(S, length(S_rel_rows), s, reduce(vcat, S_rel_rows))
     M_S = map_entries(e -> phi_inv(e), M_Sproj)
