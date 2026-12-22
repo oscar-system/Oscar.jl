@@ -194,8 +194,9 @@ function canonical_injection(G::OFPModule, i::Int)
   injection_dictionary = get_attribute(G, :injection_morphisms)::IdDict{Int, <:OFPModuleHom}
   return get!(injection_dictionary, i) do
     @req 0 < i <= length(H) "index out of bound"
-    j = sum(ngens(H[l]) for l in 1:i-1; init=0)
-    img_gens = elem_type(G)[G[l+j] for l in 1:ngens(H[i])]
+    rngs = get_attribute(G, :ranges)::Vector{UnitRange{Int}}
+    offset = first(rngs[i])-1
+    img_gens = elem_type(G)[G[l+offset] for l in 1:ngens(H[i])]
     return hom(H[i], G, img_gens; check=false)
   end
 end
@@ -223,11 +224,12 @@ function canonical_projection(G::OFPModule, i::Int)
   projection_dictionary = get_attribute(G, :projection_morphisms)::IdDict{Int, <:OFPModuleHom}
   return get!(projection_dictionary, i) do
     @req 0 < i <= length(H) "index out of bound"
-    j = sum(ngens(H[l]) for l in 1:i-1; init=0)
+    rngs = get_attribute(G, :ranges)::Vector{UnitRange{Int}}
+    offset = first(rngs[i])-1
     img_gens = vcat(
-                    elem_type(H[i])[zero(H[i]) for l in 1:j],
+                    elem_type(H[i])[zero(H[i]) for l in 1:offset],
                     gens(H[i]),
-                    elem_type(H[i])[zero(H[i]) for l in 1+j+ngens(H[i]):ngens(G)]
+                    elem_type(H[i])[zero(H[i]) for l in 1+offset+ngens(H[i]):ngens(G)]
                    )
     return hom(G, H[i], img_gens; check=false)
   end
