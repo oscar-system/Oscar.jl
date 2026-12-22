@@ -73,6 +73,8 @@ end
 
   chain_factory::HyperComplexChainFactory{ChainType}
   map_factory::HyperComplexMapFactory{MorphismType}
+  can_compute_index_cache::Dict{Tuple, Bool}
+  can_compute_map_cache::Dict{Tuple, Bool}
 
   directions::Vector{Symbol}
 
@@ -97,7 +99,9 @@ end
     chains = Dict{Tuple, ChainType}()
     morphisms = Dict{Tuple, Dict{Int, <:MorphismType}}()
     return new{ChainType, MorphismType}(d, chains, morphisms, 
-                                        chain_factory, map_factory, directions, 
+                                        chain_factory, map_factory, 
+                                        Dict{Tuple, Bool}(), Dict{Tuple, Bool}(), 
+                                        directions, 
                                         Vector{Union{Int, Nothing}}(upper_bounds), 
                                         Vector{Union{Int, Nothing}}(lower_bounds),
                                         nothing
