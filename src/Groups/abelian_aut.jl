@@ -9,26 +9,6 @@ function _isomorphic_gap_group(A::FinGenAbGroup; T=SubPcGroup)
   return codomain(iso), iso, iso2
 end
 
-@doc raw"""
-    automorphism_group(G::FinGenAbGroup) -> AutomorphismGroup{FinGenAbGroup}
-
-Return the automorphism group of `G`.
-
-# Examples
-```jldoctest
-julia> A = abelian_group([2, 3, 4, 4, 4]);
-
-julia> automorphism_group(A)
-Automorphism group of
-  finitely generated abelian group with 5 generators and 5 relations
-
-julia> S, _ = snf(A);
-
-julia> automorphism_group(S)
-Automorphism group of
-  Z/2 x (Z/4)^2 x Z/12
-```
-"""
 function automorphism_group(G::FinGenAbGroup)
   Ggap, to_gap, to_oscar = _isomorphic_gap_group(G)
   AutGAP = GAPWrap.AutomorphismGroup(Ggap.X)
@@ -68,51 +48,6 @@ function _as_subgroup(aut::AutomorphismGroup{S}, subgrp::GapObj) where S <: Unio
   return subgrp1, hom(subgrp1, aut, img)
 end
 
-@doc raw"""
-    hom(f::AutomorphismGroupElem{FinGenAbGroup}) -> FinGenAbGroupHom
-    hom(f::AutomorphismGroupElem{TorQuadModule}) -> TorQuadModuleMap
-
-Return the underlying homomorphism of ``f``.
-
-# Examples
-```jldoctest
-julia> A = abelian_group([2, 3, 4]);
-
-julia> G = automorphism_group(A);
-
-julia> f = first(gens(G))
-Automorphism of
-  finitely generated abelian group with 3 generators and 3 relations
-with matrix representation
-  [1   0   0]
-  [0   1   0]
-  [0   0   1]
-
-julia> hom(f)
-Map
-  from finitely generated abelian group with 3 generators and 3 relations
-  to finitely generated abelian group with 3 generators and 3 relations
-
-julia> T = torsion_quadratic_module(matrix(QQ, 2, 2, [2//3 0; 0 2//9]));
-
-julia> OT = orthogonal_group(T)
-Group of isometries of
-  finite quadratic module: Z/3 x Z/9 -> Q/2Z
-with 3 generators
-
-julia> f = first(gens(OT))
-Isometry of
-  finite quadratic module: Z/3 x Z/9 -> Q/2Z
-with matrix representation
-  [2   0]
-  [0   1]
-
-julia> hom(f)
-Map
-  from finite quadratic module: Z/3 x Z/9 -> Q/2Z
-  to finite quadratic module: Z/3 x Z/9 -> Q/2Z
-```
-"""
 function hom(f::AutGrpAbTorElem)
   A = domain(f)
   imgs = elem_type(A)[f(a) for a in gens(A)]
