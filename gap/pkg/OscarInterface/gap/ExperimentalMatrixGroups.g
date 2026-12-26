@@ -22,7 +22,12 @@ InstallOtherMethod( NumberRows, [IsJuliaMatrixRep], m -> Julia.nrows(m!.m));
 
 InstallOtherMethod( NumberColumns, [IsJuliaMatrixRep], m -> Julia.ncols(m!.m));
 
-InstallOtherMethod( BaseDomain, [IsJuliaMatrixRep], m -> Julia.base_ring(m!.m));
+InstallOtherMethod( BaseDomain, [IsJuliaMatrixRep], function(m)
+  local R;
+  R := Julia.base_ring(m!.m);
+  return Oscar_jl.MatrixGroups._canonical_base_domain(R, [R])[1];
+end);
+InstallOtherMethod( ConstructingFilter, [IsJuliaMatrixRep], m -> IsJuliaMatrixRep);
 
 InstallOtherMethod( \[\,\],
     [ IsJuliaMatrixRep, IsPosInt and IsSmallIntRep,
