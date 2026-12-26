@@ -21,9 +21,7 @@ end
 @register_serialization_type Bool 
 
 function load_object(s::DeserializerState, ::Type{Bool})
-  load_node(s) do
-    return s.obj
-  end::Bool
+  return load_json(s, Bool)::Bool
 end
 
 
@@ -35,7 +33,7 @@ load_object(s::DeserializerState, ::TypeAndParams{ZZRingElem, ZZRing}) = load_ob
 
 function load_object(s::DeserializerState, ::Type{ZZRingElem})
   load_node(s) do
-    return ZZRingElem(s.obj)
+    return ZZRingElem(load_json(s, String))
   end::ZZRingElem
 end
 
@@ -47,7 +45,7 @@ load_object(s::DeserializerState, ::TypeAndParams{QQFieldElem, QQField}) = load_
 
 function load_object(s::DeserializerState, ::Type{QQFieldElem})
   load_node(s) do
-    fraction_parts = split(s.obj, "//")
+    fraction_parts = split(load_json(s, String), "//")
     fraction_parts = parse.(ZZRingElem, fraction_parts)
 
     return QQFieldElem(fraction_parts...)
@@ -75,9 +73,7 @@ end
 @register_serialization_type Float64
 
 function load_object(s::DeserializerState, ::Type{T}) where {T<:Number}
-  load_node(s) do
-    parse(T, s.obj)
-  end::T
+  return parse(T, load_object(s, String))::T
 end
 
 @register_serialization_type PosInf
@@ -87,7 +83,7 @@ end
 @register_serialization_type String
 
 function load_object(s::DeserializerState, ::Type{String})
-  return s.obj
+  return load_json(s, String)
 end
 
 ################################################################################
@@ -95,8 +91,6 @@ end
 @register_serialization_type Symbol
 
 function load_object(s::DeserializerState, ::Type{Symbol})
-  load_node(s) do
-    Symbol(s.obj)
-  end::Symbol
+  return Symbol(load_object(s, String))::Symbol
 end
 

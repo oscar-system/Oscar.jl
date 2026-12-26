@@ -55,7 +55,7 @@ function load_object(s::DeserializerState, T::Type{GapObj})
   load_node(s) do
     @req haskey(s, :GapType) "cannot deserialize GapObj without key :GapType"
     GAP_T = load_node(s, :GapType) do
-      return GapObj(s.obj)
+      return GapObj(load_json(s, String))
     end
     return GAP.Globals.DeserializeInOscar(GAPWrap.ValueGlobal(GAP_T), s, T)
   end
@@ -66,7 +66,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{GapObj, GapObj})
   load_node(s) do
     @req haskey(s, :GapType) "cannot deserialize GapObj without key :GapType"
     GAP_T = load_node(s, :GapType) do
-      return GapObj(s.obj)
+      return GapObj(load_json(s, String))
     end
     return GAP.Globals.DeserializeInOscar(GAPWrap.ValueGlobal(GAP_T), s, GapObj, F)
   end
@@ -165,10 +165,10 @@ install_GAP_deserialization(
       if haskey(s, :nameprefix)
         # infinite rank
         prefix = load_node(s, :nameprefix) do
-          GapObj(s.obj)
+          GapObj(load_json(s, String))
         end
         init = load_node(s, :names) do
-          names = s.obj
+          names = load_json(s, Vector{String})
           if length(names) == 0
             GapObj([])
           else
@@ -179,7 +179,7 @@ install_GAP_deserialization(
         G = GAP.Globals.FreeGroup(wfilt, GAP.Globals.infinity, prefix, init)::GapObj
       else
         init = load_node(s, :names) do
-          GapObj(s.obj; recursive = true)
+          GapObj(load_json(s, Vector{String}); recursive = true)
         end
         G = GAP.Globals.FreeGroup(wfilt, init)::GapObj
       end

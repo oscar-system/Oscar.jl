@@ -103,7 +103,7 @@ end
 
 function load_object(s::DeserializerState, T::Type{<: Vector{params}}) where params
   load_node(s) do
-    isempty(s.obj) && return params[]
+    isempty(s) && return params[]
     load_array_node(s) do _
       serialize_with_id(params) ? load_ref(s) : load_object(s, params)
     end
@@ -114,7 +114,7 @@ end
 function load_object(s::DeserializerState, tp::TypeAndParams{Vector{T}}) where T
   p = params(tp)
   elem_tp = p isa TypeAndParams ? p : TypeAndParams(T, p)
-  isempty(s.obj) && return T[]
+  isempty(s) && return T[]
   return load_array_node(s) do _
     if serialize_with_id(T)
       load_ref(s)
@@ -140,7 +140,7 @@ end
 # since types on load will be Matrix
 function load_object(s::DeserializerState, T::Type{<:Matrix{S}}) where {S}
   load_node(s) do
-    if isempty(s.obj)
+    if isempty(s)
       return T(undef, 0, 0)
     end
     len = length(s.obj)
@@ -156,7 +156,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{<:Matrix{S}}) where
   p = params(tp)
   elem_tp = p isa TypeAndParams ? p : TypeAndParams(S, p)
   load_node(s) do
-    if isempty(s.obj)
+    if isempty(s)
       return T(undef, 0, 0)
     end
     len = length(s.obj)
@@ -187,7 +187,7 @@ end
 
 function load_object(s::DeserializerState, T::Type{Array{S, N}}) where {S, N}
   load_node(s) do
-    if isempty(s.obj)
+    if isempty(s)
       return T(undef, [0 for _ in 1:N]...)
     end
     len = length(s.obj)
@@ -207,7 +207,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{Array{S, N}}) where
     TypeAndParams(S, p)
   end
   load_node(s) do
-    if isempty(s.obj)
+    if isempty(s)
       return T(undef, [0 for _ in 1:N]...)
     end
     len = length(s.obj)
@@ -392,7 +392,7 @@ end
 function load_type_and_params(s::DeserializerState, T::Type{Dict})
   return load_node(s, :params) do
     key_tp = load_node(s, :key_params) do
-      s.obj isa String ? TypeAndParams(decode_type(s), nothing) : load_type_and_params(s, decode_type(s))
+      node_is_string(s) ? TypeAndParams(decode_type(s), nothing) : load_type_and_params(s, decode_type(s))
     end
     S = type(key_tp)
     if haskey(s, :value_params)
@@ -403,7 +403,7 @@ function load_type_and_params(s::DeserializerState, T::Type{Dict})
     end
     # heterogeneous Dict{S, Any}: one entry per key
     pairs_list = Pair[]
-    for (k, _) in s.obj
+    for k in propertynames(s.obj)
       k == :key_params && continue
       key = S <: Integer ? parse(Int, string(k)) : S(k)
       tp = load_node(s, k) do
@@ -441,7 +441,7 @@ end
 function load_object(s::DeserializerState,
                      tp::TypeAndParams{<:Dict{S, U}, Nothing}) where {S <: Union{Symbol, String, Int}, U}
   dict = Dict{S, U}()
-  for k in keys(s.obj)
+  for k in propertynames(s.obj)
     key = S <: Integer ? parse(S, string(k)) : S(k)
     dict[key] = load_object(s, U, k)
   end
@@ -467,7 +467,7 @@ function load_object(s::DeserializerState,
     # see the compatibility section in main.jl
     value_tp = vp isa TypeAndParams ? vp : TypeAndParams(U, vp)
     pairs = Tuple{S, U}[]
-    for k in keys(s.obj)
+    for k in propertynames(s.obj)
       key = S <: Integer ? parse(S, string(k)) : S(k)
       push!(pairs, (key, load_object(s, value_tp, k)))
     end

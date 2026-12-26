@@ -16,12 +16,12 @@ function save_object(s::SerializerState, p::Polymake.BigObject)
 end
 
 function load_object(s::DeserializerState, ::Type{Polymake.BigObjectAllocated})
-  dict = Dict{Symbol, Any}(s.obj)
+  dict = load_json(s, Dict{Symbol, Any})
   return load_from_polymake(dict)
 end
 
 function load_object(s::DeserializerState, ::Type{Polymake.BigObject})
-  dict = Dict{Symbol, Any}(s.obj)
+  dict = load_json(s, Dict{Symbol, Any})
   bigobject = Polymake.call_function(:common, :deserialize_json_string, JSON.json(dict))
   return bigobject
 end
@@ -71,12 +71,12 @@ end
 function load_object(s::DeserializerState, tp::TypeAndParams{<:PolyhedralObject, <:Union{QQField, AbstractAlgebra.Floats}})
   field = params(tp)
   T = type(tp)
-  return load_from_polymake(T{elem_type(field)}, Dict{Symbol, Any}(s.obj))
+  return load_from_polymake(T{elem_type(field)}, load_json(s, Dict{Symbol, Any}))
 end
 
 function load_object(s::DeserializerState, tp::TypeAndParams{<:PolyhedralObject{S}, <:Union{QQField, AbstractAlgebra.Floats}}) where S <: Union{QQFieldElem, Float64}
   T = type(tp)
-  return load_from_polymake(T, Dict{Symbol, Any}(s.obj))
+  return load_from_polymake(T, load_json(s, Dict{Symbol, Any}))
 end
 
 function load_object(s::DeserializerState, tp::TypeAndParams{T, <:Tuple{Vararg{Pair}}}) where T <: PolyhedralObject
@@ -118,7 +118,7 @@ function save_object(s::SerializerState{<: LPSerializer}, lp::LinearProgram{QQFi
 end
 
 function load_object(s::DeserializerState, tp::TypeAndParams{<:LinearProgram, QQField})
-  if s.obj isa String
+  if node_is_string(s)
     error("Loading this file requires using the LPSerializer")
   end
   field = params(tp)
@@ -141,7 +141,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{<:LinearProgram, QQ
 end
 
 function load_object(s::DeserializerState, tp::TypeAndParams{<:LinearProgram, <:Tuple{Vararg{Pair}}})
-  if s.obj isa String
+  if node_is_string(s)
     error("Loading this file requires using the LPSerializer")
   end
   field = tp[:field]
@@ -165,7 +165,7 @@ end
 function load_object(s::DeserializerState{LPSerializer},
                      tp::TypeAndParams{<:LinearProgram, QQField})
   load_node(s) do
-    lp_filename = dirname(basepath(s.serializer)) * "/$(s.obj)"
+    lp_filename = dirname(basepath(s.serializer)) * "/$(load_json(s, String))"
     pm_lp = load_lp(lp_filename)
   end
 end

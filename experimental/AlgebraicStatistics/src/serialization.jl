@@ -1,5 +1,5 @@
 import Oscar.Serialization: save_object, load_object,
-  type_and_params, params, load_type_and_params, decode_type
+  type_and_params, params, load_type_and_params, decode_type, node_is_string, node_is_array
 
 ################################################################################
 # Special Dict Types
@@ -50,7 +50,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{<:GraphDict, <:Type
   graph_gen_dict = Dict{Union{Int, Edge}, elem_type(R)}()
   load_array_node(s) do _
     key = load_node(s, 1) do
-      if s.obj isa Oscar.Serialization.JSON3.Array || s.obj isa Vector
+      if node_is_array(s)
         return load_object(s, Edge)
       else
         return load_object(s, Int)
@@ -69,7 +69,7 @@ function load_object(s::DeserializerState, tp::TypeAndParams{<:GraphDict, <:Type
   graph_gen_dict = Dict{Union{Int, Edge}, map_type}()
   load_array_node(s) do _
     key = load_node(s, 1) do
-      if s.obj isa Oscar.Serialization.JSON3.Array || s.obj isa Vector
+      if node_is_array(s)
         return load_object(s, Edge)
       else
         return load_object(s, Int)
@@ -94,7 +94,7 @@ end
 function load_type_and_params(s::DeserializerState, T::Type{GenDict})
   return load_node(s, :params) do
     key_tp = load_node(s, :key_params) do
-      s.obj isa String ? TypeAndParams(decode_type(s), nothing) : load_type_and_params(s, decode_type(s))
+      node_is_string(s) ? TypeAndParams(decode_type(s), nothing) : load_type_and_params(s, decode_type(s))
     end
     value_tp = load_node(s, :value_params) do
       load_type_and_params(s, decode_type(s))
