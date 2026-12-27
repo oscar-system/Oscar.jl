@@ -14,9 +14,10 @@
 ### Production of the chains
 struct DirectSumChainFactory{ChainType} <: HyperComplexChainFactory{ChainType}
   summands::Vector{<:AbsHyperComplex}
+  run_checks::Bool
 
-  function DirectSumChainFactory{CT}(summands::Vector{<:AbsHyperComplex}) where {CT}
-    return new{CT}(summands)
+  function DirectSumChainFactory{CT}(summands::Vector{<:AbsHyperComplex}; check::Bool=true) where {CT}
+    return new{CT}(summands, check)
   end
 end
 
@@ -24,9 +25,17 @@ function (fac::DirectSumChainFactory)(self::AbsHyperComplex, i::Tuple)
   ind = findfirst(can_compute_index(a, i) for a in fac.summands)
   isnothing(ind) && error("can not compute this index")
   sample = fac.summands[ind][i]
-  res, _ = direct_sum([can_compute_index(s, i) ? s[i] : _zero_object(sample) for s in fac.summands])
+  res = _direct_sum_without_maps([can_compute_index(s, i) ? s[i] : _zero_object(sample) for s in fac.summands])
   return res
 end
+
+# It is important for performance to not compute the induced maps 
+# when the direct sum is computed. Since implementations might still 
+# differ depending on the input type, we provide the possibility to 
+# catch such cases and overwrite the following internal method:
+_direct_sum_without_maps(summands::Vector{T}) where T = error("this internal method needs to be overwritten for input of type $T; see source code for details")
+_direct_sum_without_maps(summands::Vector{<:OFPModule}) = direct_sum(summands; task=:none)
+
 
 function can_compute(fac::DirectSumChainFactory, self::AbsHyperComplex, i::Tuple)
   return any(can_compute_index(a, i) for a in fac.summands)
@@ -52,7 +61,7 @@ function (::DirectSumMapFactory)(self::AbsHyperComplex, p::Int, i::Tuple)
     end
     push!(maps, map(s, p, i))
   end
-  return direct_sum(maps; domain=dom, codomain=cod)
+  return direct_sum(maps; domain=dom, codomain=cod, check=fac.run_checks)
 end
 
 # We need to be able to create dummy zero maps for those cases 
@@ -101,14 +110,15 @@ Direct sum of complexes of Abelian groups.
   function DirectSumComplex{CT, MT}(
       summands::Vector;
       dim::Int=dim(first(summands)), # This needs to be manually assigned in case of empty `summands`!
-      directions::Vector{Symbol}=Symbol[direction(first(summands), p) for p in 1:dim] # same here.
+      directions::Vector{Symbol}=Symbol[direction(first(summands), p) for p in 1:dim], # same here.
+      check::Bool=true
     ) where {CT, MT}
     if !is_empty(summands)
       s = first(summands)::AbsHyperComplex
       @assert all(Oscar.dim(ss) == dim for ss in summands[2:end])
       @assert all(all(direction(ss, p) == directions[p] for p in 1:Oscar.dim(s)) for ss in summands[2:end])
     end
-    chain_fac = DirectSumChainFactory{CT}(summands)
+    chain_fac = DirectSumChainFactory{CT}(summands; check)
     map_fac = DirectSumMapFactory{MT}()
 
     internal_complex = HyperComplex(dim, chain_fac, map_fac, directions)
@@ -120,11 +130,11 @@ end
 underlying_complex(c::DirectSumComplex) = c.internal_complex
 
 # method for the user's convenience
-function direct_sum(list::Vector{<:AbsHyperComplex})
+function direct_sum(list::Vector{<:AbsHyperComplex}; check::Bool=true)
   error("no reasonable type for objects and morphisms could be inferred from the argument list; try making the type of the list more informative, or call the internal constructor directly")
 end
 
-function direct_sum(list::Vector{<:AbsHyperComplex{CT}}) where {CT<:OFPModule}
-  return DirectSumComplex{CT, OFPModuleHom}(list)
+function direct_sum(list::Vector{<:AbsHyperComplex{CT}}; check::Bool=true) where {CT<:OFPModule}
+  return DirectSumComplex{CT, OFPModuleHom}(list; check)
 end
 
