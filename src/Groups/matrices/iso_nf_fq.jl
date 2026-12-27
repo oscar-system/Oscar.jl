@@ -85,46 +85,51 @@ function _isomorphic_group_over_finite_field(G::MatGroup{T}; min_char::Int = 3) 
     set_is_finite(G, false)
     throw(InfiniteOrderError(G))
   end
-  Gp, GptoF, F, OtoFq = res
+  Gp, _, _, OtoFq = res
 
   img = function(x)
     return Gp(_reduce(matrix(x), OtoFq))
   end
 
-  gen = gens(G)
+  # Map back through a permutation group `P` isomorphic to `Gp`:
+  # the stabilizer chain of `P` stores the images of its transversals,
+  # so a preimage costs a few multiplications in `G`.
+  Gap_G = GapObj(G)
+  Gap_Gp = GapObj(Gp)
+  Gp_to_P = GAP.Globals.IsomorphismPermGroup(Gap_Gp)::GapObj
+  P = GAPWrap.Image(Gp_to_P)
+  P_gens = GapObj([GAPWrap.Image(Gp_to_P, GapObj(x)) for x in gens(Gp)])
+  P_to_G = GAPWrap.GroupHomomorphismByImagesNC(P, Gap_G, P_gens, GapObj(gens(G); recursive = true))
 
-  preimg_bare = function(y)
-    return GAP.Globals.MappedWord(GAPWrap.UnderlyingElement(GAPWrap.Image(GptoF, y)),
-                                  GAPWrap.FreeGeneratorsOfFpGroup(F),
-                                  GapObj(gen))
-  end
+  P_to_Gap_G = y -> GAPWrap.ImagesRepresentative(P_to_G, y)
 
-  preimg = y -> preimg_bare(map_entries(_ring_iso(Gp), matrix(y)))
+  preimg = y -> group_element(G, P_to_Gap_G(GAPWrap.Image(Gp_to_P, GapObj(y))))
 
   has_order(Gp) && set_order(G, order(Gp))
 
   mp = MapFromFunc(G, Gp, img, preimg)
 
   # try to improve `GapObj(G)`
-  Gap_G = GapObj(G)
-  Gap_Gp = GapObj(Gp)
   if !GAP.Globals.HasNiceMonomorphism(Gap_G)
     risoG = _ring_iso(G)
     risoGp = _ring_iso(Gp)
 
-    # map from Gap_G to Gap_Gp
-    fun = x -> map_entries(risoGp, _reduce(preimage_matrix(risoG, x), OtoFq))
+    # map from Gap_G to P;
+    # `ImagesRepresentative` returns `fail` for nonelements if GAP sets
+    # the option `actioncanfail`, as in the membership test
+    fun = x -> GAPWrap.ImagesRepresentative(Gp_to_P, map_entries(risoGp, _reduce(preimage_matrix(risoG, x), OtoFq)))
 
-    # map from Gap_Gp to Gap_G
-    invfun = x -> GapObj(preimg_bare(x))
-
-    Gap_mp = GAPWrap.GroupHomomorphismByFunction(Gap_G, Gap_Gp, fun, invfun)
+    Gap_mp = GAPWrap.GroupHomomorphismByFunction(Gap_G, P, fun, P_to_Gap_G)
     GAP.Globals.SetNiceMonomorphism(Gap_G, Gap_mp)
     GAP.Globals.SetIsHandledByNiceMonomorphism(Gap_G, true)
   end
 
   return Gp, mp
 end
+
+# called from OscarInterface before `isomorphic_group_over_finite_field`
+_has_reduction_to_finite_field(G::MatGroup) = false
+_has_reduction_to_finite_field(G::MatGroup{T}) where T <: Union{ZZRingElem, QQFieldElem, AbsSimpleNumFieldElem} = true
 
 function isomorphic_group_over_finite_field(G::MatGroup{T}; min_char::Int = 3) where T <: Union{ZZRingElem, QQFieldElem, AbsSimpleNumFieldElem}
   val = get_attribute!(G, :isomorphic_group_over_fq) do
