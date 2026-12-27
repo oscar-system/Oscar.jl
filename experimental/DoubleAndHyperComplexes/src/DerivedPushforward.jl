@@ -1251,8 +1251,8 @@ end
 
 # outer constructors for caching objects associated to 
 # normal toric varieties
-@attr ToricCtx function local_cohomology_context_object(X::NormalToricVariety; algorithm::Symbol=:ext)
-  return ToricCtx(X; algorithm)
+@attr EMSToricCtx function local_cohomology_context_object(X::NormalToricVariety)
+  return EMSToricCtx(X)
 end
 
 # Additional functionality for `PushForwardCtx` so that it can also be used 
@@ -1672,7 +1672,7 @@ function simplified_strand_inclusion(
     delta = sum(degree(x; check=false) for x in gens(S); init=zero(G))
     all_mons = all_monomials(ctx, alpha+e*delta)
     maps = FreeModuleHom{FreeMod{elem_type(kk)}, FreeMod{elem_type(kk)}, Nothing}[map_to_original_complex(simplified_fine_strand(ctx, ee.-e))[p] for ee in all_mons]
-    return is_empty(maps) ? hom(dom, cod, elem_type(cod)[]) : direct_sum(maps; domain=dom, codomain=cod)
+    return is_empty(maps) ? hom(dom, cod, elem_type(cod)[]) : direct_sum(maps; domain=dom, codomain=cod, check=false)
   end
 end
 
@@ -1694,7 +1694,7 @@ function simplified_strand_projection(
     delta = sum(degree(x; check=false) for x in gens(S); init=zero(G))
     all_mons = all_monomials(ctx, alpha+e*delta)
     maps = [map_from_original_complex(simplified_fine_strand(ctx, ee.-e))[p] for ee in all_mons]
-    return is_empty(maps) ? hom(dom, cod, elem_type(cod)[]) : direct_sum(maps; domain=dom, codomain=cod)
+    return is_empty(maps) ? hom(dom, cod, elem_type(cod)[]) : direct_sum(maps; domain=dom, codomain=cod, check=false)
   end
 end
 
