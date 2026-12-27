@@ -25,7 +25,7 @@ mutable struct ResultantCtx
   R::Ring # the parameter ring (the coefficient ring of the `parent` of the `f`s)
   X::NormalToricVariety # the toric variety which comes out of the support sets
   F::Vector{<:MPolyRingElem} # the homogenizations of the `f` in the Cox ring
-  inner_ctx::NewToricCtx # inner and outer context objects for the direct image
+  inner_ctx::EMSToricCtx # inner and outer context objects for the direct image
   outer_ctx::ToricCtxWithParams
   complexes::Dict{FinGenAbGroupElem, <:AbsHyperComplex} # results for different twists
 
@@ -117,7 +117,7 @@ end
 
 function inner_ctx(ctx::ResultantCtx)
   if !isdefined(ctx, :inner_ctx)
-    ctx.inner_ctx = NewToricCtx(toric_variety(ctx))
+    ctx.inner_ctx = EMSToricCtx(toric_variety(ctx))
   end
   return ctx.inner_ctx
 end
@@ -176,7 +176,7 @@ function _get_toric_ctx(support_sets::Vector{T}, X::NormalToricVariety) where {T
   return 
 end
 
-function _get_outer_toric_ctx(inner_ctx::NewToricCtx, R::MPolyRing)
+function _get_outer_toric_ctx(inner_ctx::EMSToricCtx, R::MPolyRing)
   X = toric_variety(inner_ctx)
   S = cox_ring(X)
   kk = coefficient_ring(R)
@@ -185,7 +185,7 @@ function _get_outer_toric_ctx(inner_ctx::NewToricCtx, R::MPolyRing)
   return ToricCtxWithParams(inner_ctx, phi)
 end
 
-function _get_outer_toric_ctx(inner_ctx::NewToricCtx, R::Ring)
+function _get_outer_toric_ctx(inner_ctx::EMSToricCtx, R::Ring)
   X = toric_variety(inner_ctx)
   S = cox_ring(X)
   S_ext, phi = change_base_ring(R, S)
