@@ -671,6 +671,7 @@ export fixed_field
 export fixed_points
 export flag_pluecker_ideal
 export flats
+export folkerts_nonrational_4_polytope
 export forget_decoration
 export forget_grading
 export forget_toric_structure
