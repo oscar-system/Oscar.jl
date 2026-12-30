@@ -40,8 +40,6 @@ function _colum_vectors_to_rays(K::ZZMatrix)
   return result
 end
 
-
-
 function _to_matrix(v::RayVector{QQFieldElem})
   n = length(v)
   result = zero_matrix(QQ, 1, n)
@@ -55,7 +53,7 @@ function _to_matrix(v::SubObjectIterator{RayVector{QQFieldElem}})
   m = length(v)
   @assert m > 0 "can not convert the empty list"
   n = length(first(v))
-  @assert all(x->length(x)==n, v) "vectors must have the same lengths"
+  @assert all(x -> length(x) == n, v) "vectors must have the same lengths"
   result = zero_matrix(QQ, m, n)
   for i in 1:m
     for j in 1:n
