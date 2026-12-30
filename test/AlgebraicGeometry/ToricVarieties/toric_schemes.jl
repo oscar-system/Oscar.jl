@@ -186,3 +186,27 @@ end
   JJ = Oscar.ToricIdealSheafFromCoxRingIdeal(X, I)
   @test II == JJ
 end
+
+# Check the local ideals on the quadratic cone, where u = a², v = b² and w = ab.
+@testset "Toric ideal sheaves on singular charts" begin
+  X = normal_toric_variety(positive_hull([1 1; -1 1]))
+  U = only(affine_charts(X))
+  R = OO(U)
+  u, v, w = gens(R)
+  S = cox_ring(X)
+  a, b = gens(S)
+  @test ideal_sheaf(X, ideal(S, [a^2, b^2]))(U) == ideal(R, [u, v])
+
+  D = toric_divisor(X, [2, 0])
+  J = ideal_sheaf(D)
+  @test J(U) == ideal(R, u)
+  @test ideal_sheaf(D) === J
+  @test_throws ArgumentError ideal_sheaf(toric_divisor(X, [1, 0]))
+
+  tau = positive_hull(matrix(ZZ, rays(X))[1:1, :])
+  @test ideal_sheaf(X, tau)(U) == ideal(R, [u, w])
+  @test iszero(ideal_sheaf(X, first(cones(polyhedral_fan(X), 0)))(U))
+
+  Y = normal_toric_variety(positive_hull([1 0]))
+  @test_throws ArgumentError ideal_sheaf(Y, ideal(cox_ring(Y), one(cox_ring(Y))))
+end

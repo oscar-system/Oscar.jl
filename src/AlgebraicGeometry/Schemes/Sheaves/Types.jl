@@ -831,7 +831,7 @@ Sheaf of ideals
   on normal toric variety
 with restrictions
   1: Ideal (x_1_1^2 - x_2_1)
-  2: Ideal (x_1_2*x_2_2 - 1)
+  2: Ideal (-x_1_2*x_2_2 + 1)
   3: Ideal (x_1_3^2 - x_2_3)
 
 julia> typeof(II)
@@ -895,7 +895,7 @@ julia> JJ = Oscar.ideal_sheaf_of_singular_locus(X)
 Sheaf of ideals
   on scheme over QQ covered with 3 patches
     1: [x_1_1, x_2_1]   scheme(x_1_1^3 - x_2_1)
-    2: [x_1_2, x_2_2]   scheme(x_1_2^2*x_2_2 - 1)
+    2: [x_1_2, x_2_2]   scheme(-x_1_2^2*x_2_2 + 1)
     3: [x_1_3, x_2_3]   scheme(x_1_3^3 - x_2_3^2)
 with restrictions
   1: Ideal (1)
