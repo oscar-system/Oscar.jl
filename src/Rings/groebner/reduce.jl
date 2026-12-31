@@ -671,7 +671,7 @@ julia> is_groebner_basis(I.gb[lex(R)], ordering=lex(R))
 true
 
 julia> is_groebner_basis(I.gb[lex(R)], ordering=lex(R), reduced = true)
-false
+true
 ```
 """
 function is_groebner_basis(F::IdealGens; ordering::MonomialOrdering = default_ordering(base_ring(F)), reduced::Bool = false)
