@@ -638,9 +638,13 @@ function is_standard_basis(F::IdealGens; ordering::MonomialOrdering=default_orde
 end
 
 @doc raw"""
-    is_groebner_basis(F::IdealGens; ordering::MonomialOrdering=default_ordering(base_ring(F)))
+    is_groebner_basis(F::IdealGens; ordering::MonomialOrdering=default_ordering(base_ring(F)), reduced::Bool = false)
 
-Tests if a given IdealGens `F` is a Gröbner basis w.r.t. the given monomial ordering `ordering`.
+Tests if a given IdealGens `F` is a Gröbner basis w.r.t. the given monomial ordering `ordering`. 
+
+Optional parameter `F` tests if IdealGens `F` is reduced Groebner basis w.r.t `ordering`. 
+
+Note that some definitions of reduced require monic generators, our test does not.
 
 # Examples
 ```jldoctest
@@ -665,9 +669,24 @@ with respect to the ordering
 
 julia> is_groebner_basis(I.gb[lex(R)], ordering=lex(R))
 true
+
+julia> is_groebner_basis(I.gb[lex(R)], ordering=lex(R), reduced = true)
+true
 ```
 """
-function is_groebner_basis(F::IdealGens; ordering::MonomialOrdering = default_ordering(base_ring(F)))
+function is_groebner_basis(F::IdealGens; ordering::MonomialOrdering = default_ordering(base_ring(F)), reduced::Bool = false)
   is_global(ordering) || error("Ordering must be global")
-  return is_standard_basis(F, ordering=ordering)
+  is_standard_basis(F, ordering=ordering) || return false
+  reduced || return true
+  F.isReduced && F.ord == ordering && return true
+  G = [F[i] for i in 1:length(F)]
+  any(iszero, G) && return false
+  L = [leading_monomial(g; ordering=ordering) for g in G]
+  for i in eachindex(G)
+    for m in monomials(G[i]), j in eachindex(G)
+      j != i && divides(m, L[j])[1] && return false
+    end
+  end
+  F.isReduced = true
+  return true
 end
