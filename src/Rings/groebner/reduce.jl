@@ -644,7 +644,7 @@ Tests if a given IdealGens `F` is a Gröbner basis w.r.t. the given monomial ord
 
 Optional parameter `F` tests if IdealGens `F` is reduced Groebner basis w.r.t `ordering`. 
 
-Note that some definitions of reduced require monic generators, our test does not.
+Note that some definitions of reduced require monic generators. Our test does not.
 
 # Examples
 ```jldoctest
