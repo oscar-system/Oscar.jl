@@ -642,7 +642,7 @@ end
 
 Tests if a given IdealGens `F` is a Gröbner basis w.r.t. the given monomial ordering `ordering`. 
 
-Optional parameter `F` tests if IdealGens `F` is reduced Groebner basis w.r.t `ordering`. 
+Optional parameter `reduced` tests if IdealGens `F` is a reduced Groebner basis w.r.t `ordering`. 
 
 Note that some definitions of reduced require monic generators. Our test does not.
 
