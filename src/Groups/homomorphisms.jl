@@ -1498,21 +1498,18 @@ end
 ################################################################################
 
 """
-    automorphism_group(G::Group) -> A::AutomorphismGroup{T}
+    automorphism_group(G::Group) -> AutomorphismGroup{T}
 
-Return the full automorphism group of `G`. If `f` is an object of type
-`GAPGroupHomomorphism` and it is bijective from `G` to itself, then `A(f)`
-return the embedding of `f` in `A`.
+Return the full automorphism group of `G`, where `T` is the type of `G`.
+This is supported for groups of type `GAPGroup` and `FinGenAbGroup`.
 
-Groups of automorphisms over a group `G` have parametric type `AutomorphismGroup{T}`, where `T` is the type of `G`.
+See [Groups of automorphisms](@ref) for how to create and apply
+automorphisms.
 
 # Examples
 ```jldoctest
 julia> S = symmetric_group(3)
 Symmetric group of degree 3
-
-julia> typeof(S)
-PermGroup
 
 julia> A = automorphism_group(S)
 Automorphism group of
@@ -1521,134 +1518,8 @@ Automorphism group of
 julia> typeof(A)
 AutomorphismGroup{PermGroup}
 
-julia> D = derived_subgroup(A)[1]
-Group of automorphisms of
-  symmetric group of degree 3
-
-julia> typeof(D)
-AutomorphismGroup{PermGroup}
-```
-
-The evaluation of the automorphism `f` in the element `x` is analogous to the homomorphism evaluation:
-it can be obtained by typing either `f(x)` or `x^f`.
-
-```jldoctest
-julia> S = symmetric_group(4)
-Symmetric group of degree 4
-
-julia> A = automorphism_group(S)
-Automorphism group of
-  symmetric group of degree 4
-
-julia> x = perm(S,[2,1,4,3])
-(1,2)(3,4)
-
-julia> f = A[2]
-Pcgs([ (3,4), (2,4,3), (1,4)(2,3), (1,3)(2,4) ]) -> [ (2,3), (2,4,3), (1,3)(2,4), (1,2)(3,4) ]
-
-julia> f(x)
-(1,4)(2,3)
-
-julia> x^f
-(1,4)(2,3)
-```
-
-It is possible to turn an automorphism `f` into a homomorphism by typing `hom(f)`.
-
-```jldoctest
-julia> S = symmetric_group(4)
-Symmetric group of degree 4
-
-julia> A = automorphism_group(S)
-Automorphism group of
-  symmetric group of degree 4
-
-julia> f = A[2]
-Pcgs([ (3,4), (2,4,3), (1,4)(2,3), (1,3)(2,4) ]) -> [ (2,3), (2,4,3), (1,3)(2,4), (1,2)(3,4) ]
-
-julia> typeof(f)
-AutomorphismGroupElem{PermGroup} (alias for Oscar.BasicGAPGroupElem{AutomorphismGroup{PermGroup}})
-
-julia> typeof(hom(f))
-GAPGroupHomomorphism{PermGroup, PermGroup}
-```
-The converse is also possible: if `g` is a bijective homomorphism from the group `G` to itself and `A`
-is the automorphism group of `G`, then the instruction `A(g)` returns `g` as automorphism of `G`.
-This is the standard way to explicitly build an automorphism (another way, available for inner
-automorphisms, is shown in Section [Inner_automorphisms](@ref inner_automorphisms)).
-
-# Examples
-```jldoctest
-julia> S = symmetric_group(4)
-Symmetric group of degree 4
-
-julia> a = perm(S,[2,1,4,3])
-(1,2)(3,4)
-
-julia> f = hom(S,S,x ->x^a)
-Group homomorphism
-  from symmetric group of degree 4
-  to symmetric group of degree 4
-
-julia> A = automorphism_group(S)
-Automorphism group of
-  symmetric group of degree 4
-
-julia> A(f)
-MappingByFunction( Sym( [ 1 .. 4 ] ), Sym( [ 1 .. 4 ] ), <Julia: gap_fun> )
-```
-
-Elements of `A` can be multiplied with other elements of `A` or by elements
-of type `GAPGroupHomomorphism`; in this last case, the result has type
-`GAPGroupHomomorphism`.
-
-# Examples
-```jldoctest
-julia> S = symmetric_group(4);
-
-julia> A = automorphism_group(S);
-
-julia> g = hom(S,S,x->x^S[1]);
-
-julia> g in A
-false
-
-julia> au = A(g);
-
-julia> au in A
-true
-
-julia> g == hom(au)
-true
-
-julia> x = cperm(S,[1,2,3]);
-
-julia> au(x)
-(2,3,4)
-
-julia> g(x) == au(x)
-true
-```
-
-In Oscar it is possible to multiply homomorphisms and automorphisms (whenever it makes sense); in such cases, the output is always a variable of type `GAPGroupHomomorphism{S,T}`.
-```jldoctest
-julia> S = symmetric_group(4)
-Symmetric group of degree 4
-
-julia> A = automorphism_group(S)
-Automorphism group of
-  symmetric group of degree 4
-
-julia> g = hom(S,S,x->x^S[1])
-Group homomorphism
-  from symmetric group of degree 4
-  to symmetric group of degree 4
-
-julia> f = A(g)
-MappingByFunction( Sym( [ 1 .. 4 ] ), Sym( [ 1 .. 4 ] ), <Julia: gap_fun> )
-
-julia> typeof(g*f)
-GAPGroupHomomorphism{PermGroup, PermGroup}
+julia> order(A)
+6
 ```
 """
 function automorphism_group(G::GAPGroup)
@@ -1698,9 +1569,12 @@ function preimage(f::AutomorphismGroupElem, x::GAPGroupElem)
 end
 
 """
-    hom(f::GAPGroupElem{AutomorphismGroup{T}}) where T
+    hom(f::AutomorphismGroupElem{T}) where T
 
-Return the element f of type `GAPGroupHomomorphism{T,T}`.
+Return the automorphism `f` as a homomorphism from `domain(f)` to itself.
+Its type is `GAPGroupHomomorphism{T,T}` if `T` is a subtype of `GAPGroup`,
+`FinGenAbGroupHom` if `T` is `FinGenAbGroup`,
+and `TorQuadModuleMap` if `T` is `TorQuadModule`.
 """
 function hom(x::GAPGroupElem{AutomorphismGroup{T}}) where T <: GAPGroup
   A = parent(x)
@@ -1750,7 +1624,10 @@ Base.:*(f::Union{GAPGroupHomomorphism, GAPGroupEmbedding}, g::GAPGroupElem{Autom
 """
     inner_automorphism(g::GAPGroupElem)
 
-Return the inner automorphism in `automorphism_group(parent(g))` defined by `x` -> `x^g`.
+Return the inner automorphism `x -> x^g` of `parent(g)`,
+as a group homomorphism.
+Use `A(inner_automorphism(g))` to obtain it as an element
+of a group `A` of automorphisms of `parent(g)`.
 """
 function inner_automorphism(g::GAPGroupElem)
   return GAPGroupHomomorphism(parent(g), parent(g), GAP.Globals.ConjugatorAutomorphism(GapObj(parent(g)), GapObj(g)))
@@ -1795,10 +1672,11 @@ end
     induced_automorphism(f::GAPGroupHomomorphism, g::GAPGroupHomomorphism)
     induced_automorphism(f::GAPGroupHomomorphism, g::GAPGroupElem{AutomorphismGroup{T}})
 
-Return the automorphism `h` of the image of `f` such that `h`(`f`) ==
-`f`(`g`), where `g` is an automorphism of a group `G` and `f` is a group
+Return the automorphism `h` of the image of `f` such that
+`h(f(x)) == f(g(x))` holds for all `x` in `G`,
+where `g` is an automorphism of a group `G` and `f` is a group
 homomorphism defined over `G` such that the kernel of `f` is invariant under
-`g`
+`g`.
 """
 function induced_automorphism(f::GAPGroupHomomorphism, mH::GAPGroupHomomorphism)
   @assert is_invariant(mH, kernel(f)[1]) "The kernel is not invariant under g!"

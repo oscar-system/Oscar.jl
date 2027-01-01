@@ -440,11 +440,6 @@ Return the identity of the group `G`.
 """
 Base.one(x::GAPGroup) = group_element(x, GAPWrap.Identity(GapObj(x)))
 
-"""
-    one(x::GAPGroupElem{T}) -> GAPGroupElem{T}
-
-Return the identity of the parent group of `x`.
-"""
 Base.one(x::GAPGroupElem) = one(parent(x))
 
 function Base.show(io::IO, x::GAPGroupElem)

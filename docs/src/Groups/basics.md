@@ -7,7 +7,6 @@ Given a group `G`, it is always possible to have access to some particular eleme
 ```@docs
 elem_type(::Type{T}) where T <: GAPGroup
 one(x::GAPGroup)
-one(x::GAPGroupElem)
 is_finite_order(x::GAPGroupElem)
 gens(::GAPGroup)
 has_gens(::GAPGroup)
@@ -41,6 +40,7 @@ OSCAR supports the following operations and functions on group elements.
 * `x^n`, the `n`-th power of `x`;
   if `n == 0`, the identity of the group is returned;
   if `n < 0`, the `-n`-th power of the inverse of `x` is returned.
+* `one(x)`, the identity of the parent group of `x`.
 * `isone(x)` returns whether `x` is the identity of the group.
 * `conj(x,y)` and `x^y`, the conjugate of `x` by `y`,
   i.e., the element `y^-1 x y`.
@@ -50,6 +50,46 @@ OSCAR supports the following operations and functions on group elements.
 !!! note
     In OSCAR, the expression `x^y^z` is equivalent to `x^(y^z)`.
     In other words, conjugations are evaluated from the right to the left.
+
+The following example shows these operations for permutations,
+see [Permutation groups](@ref).
+
+```jldoctest
+julia> G = symmetric_group(4);
+
+julia> x = cperm(G, [1, 2, 3])
+(1,2,3)
+
+julia> y = cperm(G, [1, 2, 3, 4])
+(1,2,3,4)
+
+julia> x * y
+(1,3,2,4)
+
+julia> inv(x)
+(1,3,2)
+
+julia> x / y
+(3,4)
+
+julia> x^2
+(1,3,2)
+
+julia> x^0
+()
+
+julia> one(x)
+()
+
+julia> isone(x^3)
+true
+
+julia> x^y
+(2,3,4)
+
+julia> comm(x, y)
+(1,4,2)
+```
 
 ```@docs
 comm(x::GAPGroupElem, y::GAPGroupElem)
