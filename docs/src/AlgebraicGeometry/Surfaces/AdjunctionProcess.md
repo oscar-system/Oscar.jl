@@ -30,11 +30,9 @@ exceptional cases. In particular, if  $X$ has non-negative Kodaira dimension, th
 !!! note
     If $X$ is rational, the last adjoint surface is either $\mathbb P^{2}$, the Veronese surface, a Hirzebruch surface, a Del Pezzo surface, a conic bundle, or one of the four explicit families identified by Sommese and Van de Ven.
 
-!!! note
-    In explicit computations, we consider surfaces which are defined by polynomial equations with coefficients in a subfield of $\mathbb C$ which can be handled by OSCAR.
+!!! warning
+    In algebraic geometry experiments which actually aim at finding or studying particular examples over $\mathbb C$, it is often convenient to first work over a finite field to speed up computations. Once promising examples and/or geometric evidence have been found, and no theoretical argument is known for deducing the corresponding results in characteristic zero, one has to verify the results by computations in characteristic zero. The implementation discussed here is based on surface theory over  $\mathbb C$ (on the computer, the surfaces are defined over an exact subfield of $\mathbb C$ which can be handled by OSCAR). In order to allow for experiments in finite characteristic in first tests, we do not force a characteristic-zero restriction. Note, however, that surface theory behaves differently in finite characteristic. So working with an algorithm based on characteristic zero theory does not allow us to draw conclusions with respect to surface classification in finite characteristic.
 
-!!! note
-    The surfaces in the examples below are taken from the OSCAR data base of nongeneral type surfaces in $\mathbb P^4$. To ease subsequent computations, the surfaces in the data base where constructed over finite fields. Note, however, that the recipes used in the constructions also work in characteristic zero. So all computations can be confirmed in characteristic zero, although this may be time consuming.
 
 ## Adjunction Process
 

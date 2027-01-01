@@ -39,17 +39,16 @@ end
 
 function _arithmetic_genus(I::MPolyIdeal)
    S = base_ring(I)
-    #req is_standard_graded(S) "The base ring must be standard graded."
+   #req is_standard_graded(S) "The base ring must be standard graded."
    A, _ = quo(S, I)
    H = hilbert_polynomial(A)
    return (-1)^(krull_dim(A)-1)*(ZZ(coeff(H, 0)) - 1)
 end
 
 @doc raw"""
-    sectional_genus(X::AbsProjectiveVariety)
+    sectional_genus(X::AbsProjectiveVariety; max_tries::Int = 100)
 
-Given a subvariety `X` of some $\mathbb P^n$, return the arithmetic genus of the intersection of `X`
-with a general linear subspace of $\mathbb P^n$ of dimension $c+1$.
+Given a subvariety `X` of some $\mathbb P^n$, return the arithmetic genus of the intersection of `X` with a general linear subspace of $\mathbb P^n$ of dimension $c+1$.
 
 # Examples
 ```jldoctest
@@ -71,20 +70,39 @@ julia> sectional_genus(X)
 3
 ```
 """
-function sectional_genus(X::AbsProjectiveVariety)
+function sectional_genus(X::AbsProjectiveVariety; max_tries::Int = 100)
    I = defining_ideal(X)
    S = base_ring(I)
-   nl = length(gens(S))-codim(I)-2
-   rd = _random_vector(S, nl, 1)
-   J = ideal(S, rd)+I
-   dd = dim(J)
-   while !(dd == 2)
-      rd = _random_vector(S, nl, 1)
-      J = ideal(S, rd)+I
-      dd = dim(J)
+   d_aff = dim(I) # Affine dimension (projective dim + 1)
+
+   if d_aff < 2
+      error("Variety must have projective dimension at least 1.")
+   elseif d_aff == 2
+      # X is already a curve; no random slicing needed
+      return _arithmetic_genus(I)
+   elseif d_aff == 3
+      # Fast path for surfaces using the Hilbert polynomial:
+      # P(t) = (deg/2)*t^2 + (deg/2 + 1 - g_s)*t + chi(O_X)
+      A_quo, _ = quo(S, I)
+      P = hilbert_polynomial(A_quo)
+      c2 = coeff(P, 2)
+      c1 = coeff(P, 1)
+      return ZZ(c2 + 1 - c1)
    end
-   return _arithmetic_genus(J)
+
+   # General case (projective dim >= 3): slice down to a curve
+   nl = d_aff - 2
+   for _ in 1:max_tries
+      rd = _random_vector(S, nl, 1)
+      J = ideal(S, rd) + I
+      if dim(J) == 2
+         return _arithmetic_genus(J)
+      end
+   end
+
+   error("Could not find a transverse linear section after $max_tries attempts. Consider passing a larger `max_tries` or extending the base field.")
 end
+
 
 @doc raw"""
     is_linearly_normal(X::AbsProjectiveVariety)
@@ -132,9 +150,9 @@ function _adjoint_matrix(D::AbstractAlgebra.Generic.MatSpaceElem)
 end
 
 @doc raw"""
-    canonical_bundle(X::AbsProjectiveVariety)
+    canonical_module(X::AbsProjectiveVariety)
 
-Given a smooth projective variety `X`, return a module whose sheafification is the canonical bundle of `X`.
+Given a smooth projective variety `X`, return the canonical module of the homogeneous coordinate ring of `X`.
 
 !!! note
     The function does not check smoothness. If you are uncertain, enter `is_smooth(X)` first.
@@ -194,7 +212,7 @@ julia> typeof(Omega)
 SubquoModule{MPolyDecRingElem{fpFieldElem, fpMPolyRingElem}}
 ```
 """
-function canonical_bundle(X::AbsProjectiveVariety)
+function canonical_module(X::AbsProjectiveVariety)
   Pn = ambient_coordinate_ring(X)
   A = homogeneous_coordinate_ring(X)
   n = ngens(Pn)-1
@@ -207,13 +225,15 @@ function canonical_bundle(X::AbsProjectiveVariety)
   D_simp = simplify(D)
   Z, inc = kernel(D_simp, 0)
   B, inc_B = boundary(D_simp, 0)
-  return prune_with_map(SubquoModule(D_simp[0], ambient_representatives_generators(Z), ambient_representatives_generators(B)))[1] 
+  return prune_with_map(SubquoModule(D_simp[0], ambient_representatives_generators(Z), ambient_representatives_generators(B)))[1]
 end
+
+canonical_bundle(X::AbsProjectiveVariety) = canonical_module(X)
 
 @doc raw"""
     adjunction_process(X::AbsProjectiveVariety, steps::Int=0)
 
-Given a smooth surface `X` and a non-negative integer `steps`, return data which describes the adjunction process for `X`: 
+Given a smooth surface `X` in characteristic zero and a non-negative integer `steps`, return data which describes the adjunction process for `X`:
 If `steps == 0`, carry out the complete process. Otherwise, carry out the indicated number of steps only.
 
 More precisely, if $X^{(0)} = X \rightarrow X^{(1)}\rightarrow \dots \rightarrow X^{(r)}$ is the sequence of successive adjunction maps and 
@@ -237,7 +257,10 @@ which are obtained by blowing down the exceptional $(-1)$-lines on $X^{(i)}$.
     The function does not check whether `X` is smooth. If you are uncertain, enter `is_smooth(X)` first.
 
 !!! warning
-    At current state, the adjunction process is only implemented for rational and Enriques surfaces which are linearly normal in the given embedding. The function does not check whether `X` is rational or an Enriques surface. In fact, at current state, `OSCAR` does not offer direct checks for this. Note, however, that the adjunction process will give an answer to this question a posteriori in cases where it terminates with a surface which is known to be rational or an Enriques surface.
+    At current state, the adjunction process is only implemented so that it works for surfaces whose canonical bundle is linearly presented.
+
+!!! warning
+    In algebraic geometry experiments which actually aim at finding or studying particular examples over $\mathbb C$, it is often convenient to first work over a finite field to speed up computations. Once promising examples and/or geometric evidence have been found, and no theoretical argument is known for deducing the corresponding results in characteristic zero, one has to verify the results by computations in characteristic zero. The implementation discussed here is based on surface theory over  $\mathbb C$ (on the computer, the surfaces are defined over an exact subfield of $\mathbb C$ which can be handled by OSCAR). In order to allow for experiments in finite characteristic in first tests, we do not force a characteristic-zero restriction. Note, however, that surface theory behaves differently in finite characteristic. So working with an algorithm based on characteristic zero theory does not allow us to draw conclusions with respect to surface classification in finite characteristic.
 
 # Examples
 ```jldoctest
@@ -298,8 +321,6 @@ function adjunction_process(X::AbsProjectiveVariety, steps::Int = 0)
    I = defining_ideal(X)
    Y = X
    @req dim(I) == 3 "The given variety is not a surface."
-   @req is_linearly_normal(X) "The given variety is not linearly normal."
-   # TODO If X is not linear normal, embed it as a linearly normal variety first.
    numlist = [(ZZ(ngens(Pn)-1), degree(X), sectional_genus(X), zero(ZZ))]
    ptslist = ProjectiveAlgebraicSet[]
    adjlist = AbstractAlgebra.Generic.MatSpaceElem[] 
@@ -355,6 +376,3 @@ function adjunction_process(X::AbsProjectiveVariety, steps::Int = 0)
    end
    return (numlist, adjlist, ptslist, Y)
 end
-
-
-

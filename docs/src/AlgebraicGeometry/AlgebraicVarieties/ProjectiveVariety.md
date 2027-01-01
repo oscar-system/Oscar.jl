@@ -37,5 +37,5 @@ is_linearly_normal(X::AbsProjectiveVariety)
 In addition to what is inherited from [Projective Algebraic Sets](@ref) and [Projective schemes](@ref), we currently have:
 
 ```@docs
-canonical_bundle(X::AbsProjectiveVariety)
+canonical_module(X::AbsProjectiveVariety)
 ```
