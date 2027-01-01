@@ -15,7 +15,7 @@ end
 function load_object(s::DeserializerState, tp::TypeAndParams{<:TropicalSemiringElem, <:TropicalSemiring})
   R = params(tp)
   load_node(s) do
-    str = s.obj
+    str = load_json(s, String)
     if str == "∞" || str == "-∞" || str == "infty" || str == "-infty"
       return inf(R)
     else

@@ -93,7 +93,7 @@ end
 
 function load_object(s::DeserializerState, tp::TypeAndParams{<:PhylogeneticTree, QQField})
   inner_object = load_node(s, :pm_tree) do
-    load_from_polymake(Polymake.BigObject, Dict(s.obj))
+    load_from_polymake(Polymake.BigObject, load_json(s, Dict{Symbol, Any}))
   end
   vertex_perm = load_object(s, Vector{Int}, :vertex_perm)
   return PhylogeneticTree{QQFieldElem}(inner_object, vertex_perm)
@@ -101,7 +101,7 @@ end
 
 function load_object(s::DeserializerState, tp::TypeAndParams{<:PhylogeneticTree, <:AbstractAlgebra.Floats{Float64}})
   inner_object = load_node(s, :pm_tree) do
-    load_from_polymake(Polymake.BigObject, Dict(s.obj))
+    load_from_polymake(Polymake.BigObject, load_json(s, Dict{Symbol, Any}))
   end
   vertex_perm = load_object(s, Vector{Int}, :vertex_perm)
   return PhylogeneticTree{Float64}(inner_object, vertex_perm)

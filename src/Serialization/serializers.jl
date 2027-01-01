@@ -1,5 +1,3 @@
-using JSON3
-
 ################################################################################
 # Type Serializers (converting types to strings)
 convert_type_to_string(T::DataType) = sprint(show, T; context=:module=>Oscar)
@@ -243,55 +241,69 @@ mutable struct DeserializerState{T <: OscarSerializer}
   # or perhaps Dict{Int,Any} to be resilient against corrupts/malicious files using huge ids
   # the values of refs are objects to be deserialized
   serializer::T
-  obj::Union{AbstractDict{Symbol, Any}, Vector, JSON3.Array, BasicTypeUnion, Nothing}
+  obj::Union{JSON.LazyValue, BasicTypeUnion, Nothing}
   key::Union{Symbol, Int, Nothing}
-  refs::Union{AbstractDict{Symbol, Any}, Nothing}
+  refs::Dict{UUID, JSON.LazyValues}
   with_attrs::Bool
+end
+
+function load_json(s::DeserializerState, ::Type{T}) where T
+  return JSON.parse(s.obj, T)
+end
+
+# nested objects follow `dicttype`, not `T`
+function load_json(s::DeserializerState, ::Type{T}) where T <: AbstractDict
+  return JSON.parse(s.obj, T; dicttype=T)
 end
 
 # general loading of a reference
 
 function load_ref(s::DeserializerState)
-  id = s.obj
-  if haskey(global_serializer_state.id_to_obj, UUID(id))
-    loaded_ref = global_serializer_state.id_to_obj[UUID(id)]
+  id = load_json(s, UUID)
+  if haskey(global_serializer_state.id_to_obj, id)
+    loaded_ref = global_serializer_state.id_to_obj[id]
   else
-    s.obj = s.refs[Symbol(id)]
+    s.obj = s.refs[id]
     loaded_ref = load_typed_object(s)
-    global_serializer_state.id_to_obj[UUID(id)] = loaded_ref
-    global_serializer_state.obj_to_id[loaded_ref] = UUID(id)
+    global_serializer_state.id_to_obj[id] = loaded_ref
+    global_serializer_state.obj_to_id[loaded_ref] = id
   end
   return loaded_ref
 end
 
-function Base.haskey(s::DeserializerState, key::Symbol)
-  s.obj isa String && return false
-  load_node(s) do
-    key in keys(s.obj)
-  end
+function Base.isempty(s::DeserializerState)
+  return iszero(length(s.obj))
 end
 
-function set_key(s::DeserializerState, key::Union{Symbol, Int})
+function Base.haskey(s::DeserializerState, key::Symbol)::Bool
+  s.obj isa JSON.LazyValue && JSON.gettype(s.obj) == JSON.JSONTypes.OBJECT || return false
+  return !isnothing(get(s.obj, key, nothing))
+end
+
+function set_key(s::DeserializerState, key::Union{Symbol, Int, Nothing} = nothing)
   @req isnothing(s.key) "Object at Key :$(s.key) hasn't been deserialized yet."
   s.key = key
 end
 
 function load_node(f::Function, s::DeserializerState,
                    key::Union{Symbol, Int, Nothing} = nothing)
-  if s.obj isa String && !isnothing(tryparse(UUID, s.obj))
+  if node_is_ref(s)
     return load_ref(s)
   end
 
   !isnothing(key) && set_key(s, key)
-  obj = s.obj
-  s.obj = isnothing(s.key) ? s.obj : s.obj[s.key]
+  lazy_obj = s.obj
+  if !isnothing(s.key)
+    s.obj = s.obj[s.key]
+    JSON.gettype(s.obj) == JSON.JSONTypes.NULL && (s.obj = nothing)
+  end
   s.key = nothing
   if isnothing(s.obj)
     result = nothing
   else
     result = f()
   end
-  s.obj = obj
+  s.obj = lazy_obj
   return result
 end
 
@@ -299,8 +311,10 @@ function load_array_node(f::Function, s::DeserializerState,
                          key::Union{Symbol, Int, Nothing} = nothing;
                          entry_type::Type = Any)
   load_node(s, key) do
-    result = map(enumerate(s.obj)) do (i, v)
-      isnothing(v) && return nothing
+    entries = JSON.LazyValue[]
+    foreach(v -> push!(entries, v), s.obj)
+    result = map(enumerate(entries)) do (i, v)
+      JSON.gettype(v) == JSON.JSONTypes.NULL && return nothing
       s.obj = v
       f(i)
     end
@@ -319,20 +333,26 @@ function serializer_open(
 end
 
 function deserializer_open(io::IO, serializer::OscarSerializer, with_attrs::Bool)
-  obj = JSON3.read(io)
-  refs = get(obj, :_refs, nothing)
+  obj = JSON.lazy(io)
+  refs_from_file = get(obj, :_refs, nothing)
+  refs = Dict{UUID,JSON.LazyValues}()
+  if !isnothing(refs_from_file)
+    foreach(refs_from_file) do (k,v)
+      refs[UUID(k)] = v
+    end
+  end
   
   return DeserializerState(serializer, obj, nothing, refs, with_attrs)
 end
 
 function deserializer_open(io::IO, serializer::MultiFileRefSerializer, with_attrs::Bool)
-  obj = JSON.parse(io; dicttype=Dict{Symbol, Any})
+  obj = JSON.lazy(io)
   ref_files = get(obj, :_ref_files, nothing)
   if !isnothing(ref_files)
     prefix = basepath(serializer)
     prefix_dir = isempty(dirname(prefix)) ? pwd() : dirname(prefix)
-    for fname in ref_files
-      filepath = joinpath(prefix_dir, string(fname))
+    foreach(ref_files) do fname
+      filepath = joinpath(prefix_dir, fname[])
       if endswith(filepath, ".gz")
         open(CodecZlib.GzipDecompressorStream, filepath) do file
           load(file)
@@ -344,18 +364,15 @@ function deserializer_open(io::IO, serializer::MultiFileRefSerializer, with_attr
       end
     end
   end
-  return DeserializerState(serializer, obj, nothing, nothing, with_attrs)
+  return DeserializerState(serializer, obj, nothing, Dict{UUID, JSON.LazyValues}(), with_attrs)
 end
 
 function deserializer_open(io::IO, serializer::IPCSerializer, with_attrs::Bool) 
-  # Using a JSON3.Object from JSON3 version 1.13.2 causes
-  # put_type_and_params to hang
-  #obj = JSON3.read(io)
   str = readuntil(io, '}'; keep=true)
   while !JSON.isvalidjson(str)
     str *= readuntil(io, '}'; keep=true)
   end
-  obj = JSON.parse(str; dicttype=Dict{Symbol, Any}) # TODO: investigate if JSON.Object is fine here
+  obj = JSON.lazy(str)
 
-  return DeserializerState(serializer, obj, nothing, nothing, with_attrs)
+  return DeserializerState(serializer, obj, nothing, Dict{UUID, JSON.LazyValues}(), with_attrs)
 end
