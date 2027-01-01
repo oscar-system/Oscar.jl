@@ -520,23 +520,46 @@ function exponent_vector(
   end
 end
 
-"""
-    relative_order(::Type{T} = ZZRingElem, g::Union{PcGroupElem,SubPcGroupElem})
+@doc raw"""
+    relative_order([::Type{T} = ZZRingElem, ]g::Union{PcGroupElem,SubPcGroupElem}) where T <: IntegerUnion
 
-Return the relative order of `g` as an instance of the type `T`,
-with respect to the defining generators. For generators with infinite order, we return 0.
+Return the relative order of `g`, as an instance of `T`,
+w.r.t. the defining generators $g_1, \ldots, g_n$ of the pc group $G$
+that contains `g` (the full group if `g` is a `SubPcGroupElem`).
+
+Let $G_i = \langle g_i, \ldots, g_n \rangle$ and let $r_i$ be the index of
+$G_{i+1}$ in $G_i$, see [`relative_orders(G::PcGroup)`](@ref).
+For `g` not the identity, write $g = g_i^e h$ with $e \neq 0$ and
+$h \in G_{i+1}$, so $i$ is
+[`depth(g::Union{PcGroupElem,SubPcGroupElem})`](@ref) and $e$ is
+[`leading_exponent(g::Union{PcGroupElem,SubPcGroupElem})`](@ref).
+The relative order of `g` is the order of $g G_{i+1}$ in the cyclic group
+$G_i/G_{i+1}$, that is, $r_i / \gcd(r_i, e)$ if $r_i$ is finite,
+and $0$ (meaning infinite) otherwise.
+The relative order of the identity is $1$.
 
 # Examples
 
 ```jldoctest
-julia> g = abelian_group(PcGroup, [0, 5])
+julia> G = abelian_group(PcGroup, [0, 4])
 Pc group of infinite order
 
-julia> x = g[1]^-3 * g[2]^-3
-g1^-3*g2^2
+julia> relative_orders(G)
+2-element Vector{ZZRingElem}:
+ 0
+ 4
+
+julia> x = G[2]^2
+g2^2
 
 julia> relative_order(x)
+2
+
+julia> relative_order(G[1]^-3 * x)
 0
+
+julia> relative_order(one(G))
+1
 ```
 
 ```jldoctest
@@ -558,10 +581,56 @@ function relative_order(
   # check if we have a PcpGroup element
   gObj = GapObj(g)
   if GAPWrap.IsPcpElement(gObj)
+    # GAP returns `fail` for the identity
+    GAPWrap.IsOne(gObj) && return one(T)
     return T(GAPWrap.RelativeOrder(gObj))
   else # finite PcGroup
     pcgs = GAPWrap.FamilyPcgs(GapObj(parent(g)))
     return T(GAPWrap.RelativeOrderOfPcElement(pcgs, gObj))
+  end
+end
+
+@doc raw"""
+    relative_orders([::Type{T} = ZZRingElem, ]G::PcGroup) where T <: IntegerUnion
+
+Return the vector $[r_1, \ldots, r_n]$ of the relative orders of the
+defining generators $g_1, \ldots, g_n$ of `G`, with entries of type `T`.
+Here $r_i$ is the index of $\langle g_{i+1}, \ldots, g_n \rangle$ in
+$\langle g_i, \ldots, g_n \rangle$, and $0$ means infinite index.
+
+For the relative orders stored in a collector, see
+[`get_relative_orders`](@ref).
+
+# Examples
+
+```jldoctest
+julia> relative_orders(abelian_group(PcGroup, [0, 5]))
+2-element Vector{ZZRingElem}:
+ 0
+ 5
+
+julia> G = small_group(24, 12)
+Pc group of order 24
+
+julia> relative_orders(Int, G)
+4-element Vector{Int64}:
+ 2
+ 3
+ 2
+ 2
+
+julia> relative_orders(G) == relative_order.(gens(G))
+true
+```
+"""
+relative_orders(G::PcGroup) = relative_orders(ZZRingElem, G)
+
+function relative_orders(::Type{T}, G::PcGroup) where {T<:IntegerUnion}
+  GG = GapObj(G)
+  if GAPWrap.IsPcpGroup(GG)
+    return Vector{T}(GAPWrap.RelativeOrders(GAPWrap.Collector(GG)))
+  else # finite PcGroup
+    return Vector{T}(GAPWrap.RelativeOrders(GAPWrap.FamilyPcgs(GG)))
   end
 end
 

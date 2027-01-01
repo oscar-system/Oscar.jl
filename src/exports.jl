@@ -1624,6 +1624,7 @@ export relative_ambient_dimension
 export relative_interior_point
 export relative_invariants
 export relative_order
+export relative_orders
 export relators
 export rem_edge!
 export rem_vertex!

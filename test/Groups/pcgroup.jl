@@ -177,7 +177,26 @@ end
   @test sylls == [1 => ZZ(3), 2 => ZZ(-5)] # check general usage
   @test G(sylls) == x # check if equivalent
 end
-  
+
+@testset "relative orders in polycyclic groups" begin
+  # `relative_orders(G)` agrees with `relative_order` on the defining generators
+  # and with the collector, for finite and infinite groups
+  c = collector(3)
+  set_relative_orders!(c, ZZRingElem[0, 6, 0])
+  for G in [small_group(24, 12), abelian_group(PcGroup, [5, 0]), pc_group(c)]
+    @test relative_orders(G) == relative_order.(gens(G))
+    @test relative_orders(Int, G) isa Vector{Int}
+    @test relative_order(one(G)) == 1
+  end
+  @test relative_orders(small_group(24, 12)) == get_relative_orders(collector(small_group(24, 12)))
+  @test relative_orders(pc_group(c)) == get_relative_orders(c)
+
+  G = pc_group(c)
+  @test relative_order(G[2]^2) == 3
+  @test relative_order(G[2]^3 * G[3]) == 2
+  @test relative_order(G[1]^2 * G[2]) == 0
+end
+
 @testset "create collectors from polycyclic groups" begin
   for i in rand(1:number_of_small_groups(96), 10)
     g = small_group(96, i)
