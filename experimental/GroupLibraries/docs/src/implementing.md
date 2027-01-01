@@ -13,11 +13,11 @@ The files in `experimental/GroupLibraries/src` serve as examples:
 | Function | Meaning |
 |:---|:---|
 | `_name(L)` | the name of the library as a `String`, for printing |
-| `_primary_key(L)` | the function whose value is the primary key, such as `order` |
-| `_key_type(L)` | the type of both entries of an identifier `(k, i)` |
+| `_primary_key(L)` | the function whose value is the primary key, such as `order`, or a `Symbol` naming the key if there is no such function |
+| `_key_type(L)` | the type of the values of the primary key |
 | `_number(L, k)` | the number of groups with primary key `k` |
 | `_filter_attrs(L)` | the filters the library evaluates, or `nothing` |
-| `L[k, i]` | the group with identifier `(k, i)` |
+| `L[k, i]` or `L[id]` | the group with identifier `(k, i)`, or `id` if the identifiers are not pairs |
 | `identify(L, G)` | the identifier of the group `G` |
 | `has_groups(L, k)` | whether the groups with primary key `k` are available |
 | `has_number_of_groups(L, k)` | whether `_number(L, k)` is available |
@@ -43,7 +43,7 @@ which by default is `f === _primary_key(L)`.
 `find` returns a `GroupLibrarySelection` `S`, with the fields
 
 - `S.library`, the handle,
-- `S.keys`, the sorted values of the primary key,
+- `S.keys`, the values of the primary key, in the order of evaluation,
 - `S.rest`, the filters the library evaluates, pairs `func => value` with
   `func` in `_filter_attrs(L)`,
 - `S.gaprest`, `S.rest` in the form GAP's selection functions take, such as
@@ -59,6 +59,7 @@ A library overrides those that its data answer faster than the default.
 | `_ids(S, k)` | lazy iterator of their identifiers | without `S.rest`, all `(k, i)`; otherwise from `_pairs` |
 | `_count(S, k)` | their number | without `S.rest`, `_number(L, k)`; otherwise counts `_ids` |
 | `_first(S, k)` | the first group, or `nothing` | the first pair of `_pairs` |
+| `_isempty(S, k)` | whether there is no group | `_first(S, k) === nothing` |
 
 A method of `_pairs` or `_first` calls `_check_groups(L, k)` first, which
 throws an error if `has_groups(L, k)` is `false`.
@@ -66,3 +67,16 @@ The defaults are available as `_pairs_by_index(S, k)` and
 `_first_by_iteration(S, k)`, for a method that delegates some keys to them.
 `_wrap(L, G)` converts a group `G` returned by GAP to the type `T`, and
 `_ConsumingGapIterator(it)` turns a GAP iterator into a Julia iterator.
+
+## Keys that are not positive integers
+
+The filters on the primary key are interpreted by two functions, whose
+defaults accept positive integers.
+
+| Function | Meaning | Default |
+|:---|:---|:---|
+| `_key_values(L, x)` | the key values that `x` stands for in a filter, or `nothing` | `x` an integer or a vector of integers, `1:n` for `<=(n)`, `1:n-1` for `<(n)` |
+| `_normalize_keys(L, vals)` | the values of `S.keys`, in the order of evaluation | the positive values, sorted, of type `_key_type(L)` |
+
+A leading argument `x` of `find` with `_key_values(L, x) !== nothing`
+abbreviates a filter on the primary key.
