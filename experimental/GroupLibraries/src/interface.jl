@@ -8,7 +8,8 @@
 #    iterate(S), length(S), keys(S)  groups, their number, their ids
 #
 #  A selection is evaluated one value of the primary key (order, degree, ...)
-#  at a time. A library implements the functions described in
+#  at a time, or as a whole if the library has no primary key.
+#  A library implements the functions described in
 #  `docs/src/implementing.md`.
 #
 ################################################################################
@@ -25,10 +26,13 @@ A handle `L` is created by one of
 [`primitive_groups_library`](@ref),
 [`perfect_groups_library`](@ref),
 [`groups_with_class_number_library`](@ref),
-[`atlas_groups_library`](@ref).
-Each group in a library has an identifier. Except for the last library it is
-a pair `(k, i)` where `k` is the value of the *primary key* of the library
-(the order, the degree, ...) and `i` numbers the groups with that value.
+[`atlas_groups_library`](@ref),
+[`character_table_library`](@ref).
+Each group in a library has an identifier. Except for the last two libraries
+it is a pair `(k, i)` where `k` is the value of the *primary key* of the
+library (the order, the degree, ...) and `i` numbers the groups with that
+value.
+The last library consists of character tables instead of groups.
 
 - `L[id]` returns the group with identifier `id`; `L[k, i]` abbreviates
   `L[(k, i)]`.
@@ -56,13 +60,14 @@ abstract type GroupLibrary{T} end
 # the filters `rest` and `checked`, each a pair `func => condition`.
 # The library evaluates `rest`; `gaprest` is `rest` in the form GAP's
 # selection functions expect. `checked` is evaluated on each group the
-# library returns.
+# library returns. `options` are the options of `find`.
 struct GroupLibrarySelection{L<:GroupLibrary,K}
   library::L
   keys::Vector{K}
   rest::Tuple
   gaprest::Vector{Any}
   checked::Tuple
+  options::NamedTuple
 end
 
 ################################################################################
@@ -213,6 +218,20 @@ _first(S::GroupLibrarySelection, k) = _first_by_iteration(S, k)
 
 _isempty(S::GroupLibrarySelection, k) = _first(S, k) === nothing
 
+# with a primary key, a selection is evaluated one key value at a time
+_pairs(S::GroupLibrarySelection) = Iterators.flatten(_pairs(S, k) for k in S.keys)
+_ids(S::GroupLibrarySelection) = Iterators.flatten(_ids(S, k) for k in S.keys)
+_count(S::GroupLibrarySelection) = sum(k -> Int(_count(S, k)), S.keys; init=0)
+_isempty(S::GroupLibrarySelection) = all(k -> _isempty(S, k), S.keys)
+
+function _first(S::GroupLibrarySelection)
+  for k in S.keys
+    G = _first(S, k)
+    G === nothing || return G
+  end
+  return nothing
+end
+
 # A GAP iterator as a Julia iterator. Each one here is created to be run
 # through once, so it is consumed rather than copied first, as GAP.jl's own
 # iteration does; `PrimitiveGroupsIterator` cannot be copied in PrimGrp 4.0.3.
@@ -257,8 +276,8 @@ each group the library returns.
 A keyword argument without value, as `is_abelian` in
 `find(L; order = 16, is_abelian)`, means `is_abelian = true`.
 
-The filters must restrict the primary key of `L` to finitely many values;
-for a positive integer, `<=(n)` and `<(n)` do so.
+If `L` has a primary key then the filters must restrict it to finitely many
+values; for a positive integer, `<=(n)` and `<(n)` do so.
 A leading value of the primary key, or a vector of such values, abbreviates
 such a filter, so `find(L, 16)` means `find(L, order => 16)` for a library
 whose primary key is the order.
@@ -346,7 +365,7 @@ function find(L::GroupLibrary, filters...; kwargs...)
 
   keyvals = filter!(k -> all(c -> c(k), keyconds), _normalize_keys(L, keyvals))
   rest, checked = _split_filters(L, rest)
-  return GroupLibrarySelection(L, keyvals, rest, _translate(L, rest), checked)
+  return GroupLibrarySelection(L, keyvals, rest, _translate(L, rest), checked, (;))
 end
 
 @doc raw"""
@@ -461,9 +480,8 @@ end
 # the pairs `(id, group)` of `S`; the library evaluates the filters `S.rest`,
 # here the groups it returns are checked against `S.checked`
 function _selected(S::GroupLibrarySelection)
-  ps = Iterators.flatten(_pairs(S, k) for k in S.keys)
-  isempty(S.checked) && return ps
-  return Iterators.filter(p -> _satisfies(p[2], S.checked), ps)
+  isempty(S.checked) && return _pairs(S)
+  return Iterators.filter(p -> _satisfies(p[2], S.checked), _pairs(S))
 end
 
 function Base.iterate(S::GroupLibrarySelection)
@@ -478,12 +496,12 @@ end
 _advance(groups, next) = next === nothing ? nothing : (next[1], (groups, next[2]))
 
 function Base.length(S::GroupLibrarySelection)
-  isempty(S.checked) && return sum(k -> Int(_count(S, k)), S.keys; init=0)
+  isempty(S.checked) && return _count(S)
   return count(Returns(true), _selected(S))
 end
 
 function Base.keys(S::GroupLibrarySelection)
-  isempty(S.checked) && return Iterators.flatten(_ids(S, k) for k in S.keys)
+  isempty(S.checked) && return _ids(S)
   return (id for (id, _) in _selected(S))
 end
 
@@ -492,21 +510,19 @@ end
 Base.pairs(S::GroupLibrarySelection) = (id => G for (id, G) in _selected(S))
 
 function Base.isempty(S::GroupLibrarySelection)
-  isempty(S.checked) && return all(k -> _isempty(S, k), S.keys)
+  isempty(S.checked) && return _isempty(S)
   return isempty(_selected(S))
 end
 
 function Base.first(S::GroupLibrarySelection)
   if isempty(S.checked)
-    for k in S.keys
-      G = _first(S, k)
-      G === nothing || return G
-    end
+    G = _first(S)
   else
     next = iterate(_selected(S))
-    next === nothing || return next[1][2]
+    G = next === nothing ? nothing : next[1][2]
   end
-  throw(ArgumentError("collection must be non-empty"))
+  G === nothing && throw(ArgumentError("collection must be non-empty"))
+  return G
 end
 
 function _show_filter(io::IO, (f, c)::Pair)
@@ -521,10 +537,25 @@ _show_condition(io::IO, c::Base.Fix2) = print(io, c.f, "(", repr(c.x), ")")
 
 function Base.show(io::IO, S::GroupLibrarySelection)
   lib = S.library
-  print(io, "Selection of ", _name(lib), ": ", _primary_key(lib), " => ")
-  show(io, length(S.keys) == 1 ? S.keys[1] : S.keys)
+  print(io, "Selection of ", _name(lib))
+  sep = ": "
+
+  key = _primary_key(lib)
+  if key !== nothing
+    print(io, sep, key, " => ")
+    show(io, length(S.keys) == 1 ? S.keys[1] : S.keys)
+    sep = ", "
+  end
+
   for f in (S.rest..., S.checked...)
-    print(io, ", ")
+    print(io, sep)
     _show_filter(io, f)
+    sep = ", "
+  end
+
+  sep = "; "
+  for (name, value) in pairs(S.options)
+    print(io, sep, name, " = ", value)
+    sep = ", "
   end
 end
