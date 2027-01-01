@@ -107,8 +107,12 @@ function all_exponents(W::MPolyDecRing, d::FinGenAbGroupElem; check::Bool=true)
      #Ax = b, Cx >= 0
      C = identity_matrix(ZZ, ngens(W))
      A = reduce(vcat, [x.coeff for x = W.d])
-     k = solve_mixed(transpose(A), transpose(d.coeff), C; check)
-     B = Vector{Int}[k[ee, :] for ee in 1:nrows(k)]
+     k = solve_mixed(SubObjectIterator{PointVector{ZZRingElem}}, 
+                     transpose(A), transpose(d.coeff), C; check)
+     sizehint!(B, length(k))
+     for it in k
+       push!(B, Int[it[j] for j in 1:length(it)])
+     end
   end
   return B
 end
