@@ -2114,6 +2114,68 @@ function n_gon(
 end
 
 @doc raw"""
+    folkerts_nonrational_4_polytope()
+
+Construct Folkerts' nonrational $4$-polytope with $15$ vertices [Fol26](@cite).
+
+Its face lattice is realizable over a subfield $K$ of $\mathbb{R}$ if and
+only if $\sqrt{5} \in K$. The coordinates are taken from Section 3 of
+[Fol26](@cite).
+
+See also [`perles_nonrational_8_polytope`](@ref).
+
+# Examples
+```jldoctest folkerts_nonrational_4_polytope
+julia> P = folkerts_nonrational_4_polytope()
+Polytope in ambient dimension 4 with EmbeddedAbsSimpleNumFieldElem type coefficients
+
+julia> f_vector(P)
+4-element Vector{ZZRingElem}:
+ 15
+ 53
+ 61
+ 23
+```
+
+For the fourth vertex $D$, the ratio of the first two coordinates is the
+positive root of $t^2+t=1$.
+
+```jldoctest folkerts_nonrational_4_polytope
+julia> D = vertices(P)[4];
+
+julia> t = D[1] // D[2];
+
+julia> t > 0 && t^2 + t == 1
+true
+```
+"""
+function folkerts_nonrational_4_polytope()
+  K, sqrt5 = _embedded_quadratic_field(ZZ(5))
+  t = (sqrt5 - 1)//2
+  # Homogeneous coordinates with denominators cleared at the trisection points.
+  R = K[
+    1 1 1 0 0
+    1 1+t 1 0 0
+    0 1 1 1 1
+    t 1 1 0 0
+    t 1+t 1 0 t
+    1 1 0 t 0
+    0 0 0 3+t 1
+    0 0 0 1 1
+    1 0 0 1 1
+    3 0 0 16+12t 1
+    3 0 0 20+12t 2
+    0 15 0 0 26+2t
+    0 15 0 0 28+t
+    0 0 3 6+t 0
+    0 0 3 6+2t 0
+  ]
+  # Intersect the rays with x + y + z + u + v = 1 and drop v.
+  V = [r[1:4] .// sum(r) for r in eachrow(R)]
+  return convex_hull(K, V; non_redundant=true)
+end
+
+@doc raw"""
     perles_nonrational_8_polytope()
 
 Create an $8$-dimensional polytope without rational realizations due to Perles. See [Gru03](@cite).

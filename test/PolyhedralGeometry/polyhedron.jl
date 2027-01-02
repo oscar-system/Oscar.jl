@@ -660,6 +660,43 @@
   end
 
   if T == EmbeddedNumFieldElem{AbsSimpleNumFieldElem}
+    # Check the field and the vertex-facet incidences in the order of [Fol26].
+    @testset "Folkerts' nonrational 4-polytope" begin
+      P = @inferred folkerts_nonrational_4_polytope()
+      @test P isa Polyhedron{T}
+      @test gen(number_field(coefficient_field(P)))^2 == 5
+      @test ambient_dim(P) == 4
+      @test f_vector(P) == [15, 53, 61, 23]
+      @test _check_im_perm_rows(
+        vertex_indices(facets(P)),
+        [
+          [1, 2, 4, 5, 12, 13],
+          [1, 2, 4, 6, 14, 15],
+          [1, 2, 6, 12, 13],
+          [1, 3, 4, 8, 9, 13],
+          [1, 3, 4, 8, 9, 14],
+          [1, 6, 9, 10],
+          [1, 6, 9, 13],
+          [1, 6, 10, 14, 15],
+          [1, 9, 10, 14],
+          [2, 3, 4, 5, 14, 15],
+          [2, 3, 5, 10, 11],
+          [2, 3, 10, 15],
+          [2, 5, 6, 10, 11],
+          [2, 5, 6, 12],
+          [2, 6, 10, 15],
+          [3, 4, 5, 12, 13],
+          [3, 5, 6, 7, 11],
+          [3, 5, 6, 7, 12],
+          [3, 7, 8, 12, 13, 14, 15],
+          [3, 7, 11, 15],
+          [3, 10, 11, 15],
+          [6, 7, 8, 9, 10, 11, 12, 13],
+          [7, 8, 9, 10, 11, 14, 15],
+        ],
+      )
+    end
+
     @testset "Dodecahedron" begin
       D = polyhedron(Polymake.polytope.dodecahedron())
       R = coefficient_field(D)
